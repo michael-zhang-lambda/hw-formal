@@ -101,3 +101,20 @@ def TransSys.validUpTo (sys : TransSys S I O) (o : O) (inp : Nat → I) (n : Nat
 
 def TransSys.safe (sys : TransSys S I O) : Prop :=
   ∀(o : O) (inp : Nat → I) (n : Nat), sys.validUpTo o inp n → sys.bad (sys.run o inp n) (inp n) = false
+
+/-- Prove `safe` from an inductive state invariant, by induction on `run`. -/
+theorem TransSys.safe_of_inv (sys : TransSys S I O) (Inv : S → Prop)
+    (hinit : ∀ s i, sys.Init s i → sys.Constraint s i → Inv s)
+    (hstep : ∀ s s' i, Inv s → sys.Constraint s i → sys.Trans s s' i → Inv s')
+    (hsafe : ∀ s i, Inv s → sys.Constraint s i → ¬ sys.Bad s i) :
+    sys.safe := by
+  intro o inp n hv
+  have key : ∀ k ≤ n, Inv (sys.run o inp k) := by
+    intro k
+    induction k with
+    | zero => intro hk; exact hinit _ _ ⟨o, rfl⟩ (hv 0 hk)
+    | succ k ih =>
+      intro hk
+      exact hstep _ _ (inp k) (ih (by omega)) (hv k (by omega)) rfl
+  have := hsafe _ _ (key n (Nat.le_refl n)) (hv n (Nat.le_refl n))
+  simpa [TransSys.Bad] using this
