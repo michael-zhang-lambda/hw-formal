@@ -8,35 +8,39 @@ import Std.Tactic.BVDecide
 namespace simple_alu
 
 structure State where
-  mk ::
   «op» : BitVec 4
   «counter» : BitVec 16
   «cfg» : BitVec 1
 
 structure Input where
-  mk ::
   «a» : BitVec 16
   «b» : BitVec 16
   «clk» : BitVec 1
   «_input_0» : BitVec 1
 
 def simple_alu_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «op» := o.«op»
-    «counter» := 0#16
-    «cfg» := 1#1
-  },
-  next := fun (s : State) (i : Input) => {
-    «op» := (if (s.«cfg» == 1#1) then 0#4 else s.«op»)
-    «counter» := (s.«counter» + (BitVec.zeroExtend 16 1#1))
-    «cfg» := 0#1
-  },
+  init := fun (o : State) (i : Input) => (
+    {
+      «op» := o.«op»
+      «counter» := 0#16
+      «cfg» := 1#1
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    {
+      «op» := (if (s.«cfg» == 1#1) then 0#4 else s.«op»)
+      «counter» := (s.«counter» + (BitVec.zeroExtend 16 1#1))
+      «cfg» := 0#1
+    }
+  ),
   constraint := fun (s : State) (i : Input) => (
     true
   ),
   bad := fun (s : State) (i : Input) => (
-    false || (((if ((BitVec.ofBool (BitVec.ult (BitVec.zeroExtend 16 0#1) s.«counter»)) == 1#1) then 1#1 else 0#1) &&& (~~~(if ((BitVec.ofBool (BitVec.ult (BitVec.zeroExtend 16 0#1) s.«counter»)) == 1#1) then (BitVec.ofBool ((if ((~~~(~~~(BitVec.ofBool (s.«op» == 0#4)))) == 1#1) then (i.«a» + i.«b») else (i.«a» - i.«b»)) == (i.«a» + i.«b»))) else i.«_input_0»))) == 1#1)
-  ),
+    let t0 : BitVec 1 := (BitVec.ofBool (BitVec.ult (BitVec.zeroExtend 16 0#1) s.«counter»))
+    let t1 : BitVec 16 := (i.«a» + i.«b»)
+    false || (((if (t0 == 1#1) then 1#1 else 0#1) &&& (~~~(if (t0 == 1#1) then (BitVec.ofBool ((if ((~~~(~~~(BitVec.ofBool (s.«op» == 0#4)))) == 1#1) then t1 else (i.«a» - i.«b»)) == t1)) else i.«_input_0»))) == 1#1)
+  )
 }
 
 /-- Inductive invariant. -/

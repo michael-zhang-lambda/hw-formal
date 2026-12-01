@@ -8,7 +8,6 @@ import Std.Tactic.BVDecide
 namespace microban_44
 
 structure State where
-  mk ::
   «P_1_1» : BitVec 1
   «P_1_2» : BitVec 1
   «P_1_3» : BitVec 1
@@ -16,7 +15,6 @@ structure State where
   «B_1_3» : BitVec 1
 
 structure Input where
-  mk ::
   «next_P_1_1» : BitVec 1
   «next_P_1_2» : BitVec 1
   «next_P_1_3» : BitVec 1
@@ -24,26 +22,34 @@ structure Input where
   «next_B_1_3» : BitVec 1
 
 def microban_44_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «P_1_1» := 1#1
-    «P_1_2» := 0#1
-    «P_1_3» := 0#1
-    «B_1_2» := 1#1
-    «B_1_3» := 0#1
-  },
-  next := fun (s : State) (i : Input) => {
-    «P_1_1» := i.«next_P_1_1»
-    «P_1_2» := i.«next_P_1_2»
-    «P_1_3» := i.«next_P_1_3»
-    «B_1_2» := i.«next_B_1_2»
-    «B_1_3» := i.«next_B_1_3»
-  },
+  init := fun (o : State) (i : Input) => (
+    {
+      «P_1_1» := 1#1
+      «P_1_2» := 0#1
+      «P_1_3» := 0#1
+      «B_1_2» := 1#1
+      «B_1_3» := 0#1
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    {
+      «P_1_1» := i.«next_P_1_1»
+      «P_1_2» := i.«next_P_1_2»
+      «P_1_3» := i.«next_P_1_3»
+      «B_1_2» := i.«next_B_1_2»
+      «B_1_3» := i.«next_B_1_3»
+    }
+  ),
   constraint := fun (s : State) (i : Input) => (
-    true && (((~~~s.«P_1_1») ||| i.«next_P_1_2») == 1#1) && ((((~~~s.«P_1_2») ||| i.«next_P_1_1») ||| i.«next_P_1_3») == 1#1) && (((~~~s.«P_1_3») ||| i.«next_P_1_2») == 1#1) && (((~~~i.«next_B_1_2») ||| s.«B_1_2») == 1#1) && ((((~~~i.«next_B_1_3») ||| s.«B_1_3») ||| (((s.«B_1_2» &&& s.«P_1_1») &&& (~~~i.«next_B_1_2»)) &&& i.«next_P_1_2»)) == 1#1) && (((~~~s.«P_1_1») ||| (~~~s.«P_1_2»)) == 1#1) && (((~~~s.«P_1_1») ||| (~~~s.«P_1_3»)) == 1#1) && (((~~~s.«P_1_2») ||| (~~~s.«P_1_3»)) == 1#1) && ((BitVec.ofBool (((0#2 + (BitVec.zeroExtend 2 s.«B_1_2»)) + (BitVec.zeroExtend 2 s.«B_1_3»)) == 1#2)) == 1#1) && (((~~~s.«B_1_2») ||| (~~~s.«P_1_2»)) == 1#1) && (((~~~s.«B_1_3») ||| (~~~s.«P_1_3»)) == 1#1)
+    let t0 : BitVec 1 := (~~~s.«P_1_1»)
+    let t1 : BitVec 1 := (~~~s.«P_1_2»)
+    let t2 : BitVec 1 := (~~~s.«P_1_3»)
+    let t3 : BitVec 1 := (~~~i.«next_B_1_2»)
+    true && ((t0 ||| i.«next_P_1_2») == 1#1) && (((t1 ||| i.«next_P_1_1») ||| i.«next_P_1_3») == 1#1) && ((t2 ||| i.«next_P_1_2») == 1#1) && ((t3 ||| s.«B_1_2») == 1#1) && ((((~~~i.«next_B_1_3») ||| s.«B_1_3») ||| (((s.«B_1_2» &&& s.«P_1_1») &&& t3) &&& i.«next_P_1_2»)) == 1#1) && ((t0 ||| t1) == 1#1) && ((t0 ||| t2) == 1#1) && ((t1 ||| t2) == 1#1) && ((BitVec.ofBool (((0#2 + (BitVec.zeroExtend 2 s.«B_1_2»)) + (BitVec.zeroExtend 2 s.«B_1_3»)) == 1#2)) == 1#1) && (((~~~s.«B_1_2») ||| t1) == 1#1) && (((~~~s.«B_1_3») ||| t2) == 1#1)
   ),
   bad := fun (s : State) (i : Input) => (
     false || ((s.«B_1_3» &&& s.«P_1_2») == 1#1)
-  ),
+  )
 }
 
 /-- Counterexample inputs (from BMC): push the box from (1,2) to (1,3), then step to (1,2). -/

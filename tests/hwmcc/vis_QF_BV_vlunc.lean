@@ -8,7 +8,6 @@ import Std.Tactic.BVDecide
 namespace vis_QF_BV_vlunc
 
 structure State where
-  mk ::
   «c.Lcmd» : BitVec 1
   «c.Ucmd» : BitVec 1
   «c.Ccmd» : BitVec 1
@@ -17,35 +16,44 @@ structure State where
   «regIn» : BitVec 8
 
 structure Input where
-  mk ::
   «clock» : BitVec 1
   «dataIn» : BitVec 8
   «reset» : BitVec 1
   «_input_0» : BitVec 8
 
 def vis_QF_BV_vlunc_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «c.Lcmd» := 0#1
-    «c.Ucmd» := 0#1
-    «c.Ccmd» := 0#1
-    «c.Ncmd» := 1#1
-    «c.prev» := 0#8
-    «regIn» := 0#8
-  },
-  next := fun (s : State) (i : Input) => {
-    «c.Lcmd» := (if (i.«reset» == 1#1) then 0#1 else (if ((BitVec.ofBool (s.«c.prev» == 27#8)) == 1#1) then (if (((BitVec.ofBool (s.«regIn» == 78#8)) ||| (BitVec.ofBool (s.«regIn» == 67#8))) == 1#1) then (if ((BitVec.ofBool (s.«regIn» == 67#8)) == 1#1) then 0#1 else 0#1) else (if ((BitVec.ofBool (s.«regIn» == 85#8)) == 1#1) then 0#1 else 1#1)) else s.«c.Lcmd»))
-    «c.Ucmd» := (if (i.«reset» == 1#1) then 0#1 else (if ((BitVec.ofBool (s.«c.prev» == 27#8)) == 1#1) then (if (((BitVec.ofBool (s.«regIn» == 78#8)) ||| (BitVec.ofBool (s.«regIn» == 67#8))) == 1#1) then (if ((BitVec.ofBool (s.«regIn» == 67#8)) == 1#1) then 0#1 else 0#1) else (if ((BitVec.ofBool (s.«regIn» == 85#8)) == 1#1) then 1#1 else 0#1)) else s.«c.Ucmd»))
-    «c.Ccmd» := (if (i.«reset» == 1#1) then 0#1 else (if ((BitVec.ofBool (s.«c.prev» == 27#8)) == 1#1) then (if (((BitVec.ofBool (s.«regIn» == 78#8)) ||| (BitVec.ofBool (s.«regIn» == 67#8))) == 1#1) then (if ((BitVec.ofBool (s.«regIn» == 67#8)) == 1#1) then 1#1 else 0#1) else (if ((BitVec.ofBool (s.«regIn» == 85#8)) == 1#1) then 0#1 else 0#1)) else s.«c.Ccmd»))
-    «c.Ncmd» := (if (i.«reset» == 1#1) then 1#1 else (if ((BitVec.ofBool (s.«c.prev» == 27#8)) == 1#1) then (if (((BitVec.ofBool (s.«regIn» == 78#8)) ||| (BitVec.ofBool (s.«regIn» == 67#8))) == 1#1) then (if ((BitVec.ofBool (s.«regIn» == 67#8)) == 1#1) then 0#1 else 1#1) else (if ((BitVec.ofBool (s.«regIn» == 85#8)) == 1#1) then 0#1 else 0#1)) else s.«c.Ncmd»))
-    «c.prev» := (if (i.«reset» == 1#1) then 0#8 else s.«regIn»)
-    «regIn» := (if (i.«reset» == 1#1) then 0#8 else i.«dataIn»)
-  },
+  init := fun (o : State) (i : Input) => (
+    {
+      «c.Lcmd» := 0#1
+      «c.Ucmd» := 0#1
+      «c.Ccmd» := 0#1
+      «c.Ncmd» := 1#1
+      «c.prev» := 0#8
+      «regIn» := 0#8
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    let t0 : BitVec 1 := (BitVec.ofBool (s.«c.prev» == 27#8))
+    let t1 : BitVec 1 := (BitVec.ofBool (s.«regIn» == 67#8))
+    let t2 : BitVec 1 := ((BitVec.ofBool (s.«regIn» == 78#8)) ||| t1)
+    let t3 : BitVec 1 := (if (t1 == 1#1) then 0#1 else 0#1)
+    let t4 : BitVec 1 := (BitVec.ofBool (s.«regIn» == 85#8))
+    let t5 : BitVec 1 := (if (t4 == 1#1) then 0#1 else 0#1)
+    {
+      «c.Lcmd» := (if (i.«reset» == 1#1) then 0#1 else (if (t0 == 1#1) then (if (t2 == 1#1) then t3 else (if (t4 == 1#1) then 0#1 else 1#1)) else s.«c.Lcmd»))
+      «c.Ucmd» := (if (i.«reset» == 1#1) then 0#1 else (if (t0 == 1#1) then (if (t2 == 1#1) then t3 else (if (t4 == 1#1) then 1#1 else 0#1)) else s.«c.Ucmd»))
+      «c.Ccmd» := (if (i.«reset» == 1#1) then 0#1 else (if (t0 == 1#1) then (if (t2 == 1#1) then (if (t1 == 1#1) then 1#1 else 0#1) else t5) else s.«c.Ccmd»))
+      «c.Ncmd» := (if (i.«reset» == 1#1) then 1#1 else (if (t0 == 1#1) then (if (t2 == 1#1) then (if (t1 == 1#1) then 0#1 else 1#1) else t5) else s.«c.Ncmd»))
+      «c.prev» := (if (i.«reset» == 1#1) then 0#8 else s.«regIn»)
+      «regIn» := (if (i.«reset» == 1#1) then 0#8 else i.«dataIn»)
+    }
+  ),
   constraint := fun (s : State) (i : Input) => (
     true
   ),
   bad := fun (s : State) (i : Input) => (
     false || ((1#1 &&& (~~~(~~~((((((s.«c.Lcmd» &&& s.«c.Ucmd») ||| (s.«c.Lcmd» &&& s.«c.Ccmd»)) ||| (s.«c.Lcmd» &&& s.«c.Ncmd»)) ||| (s.«c.Ucmd» &&& s.«c.Ccmd»)) ||| (s.«c.Ucmd» &&& s.«c.Ncmd»)) ||| (s.«c.Ccmd» &&& s.«c.Ncmd»))))) == 1#1)
-  ),
+  )
 }
 
 /-- Inductive invariant. -/

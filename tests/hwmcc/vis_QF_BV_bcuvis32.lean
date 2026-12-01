@@ -8,7 +8,6 @@ import Std.Tactic.BVDecide
 namespace vis_QF_BV_bcuvis32
 
 structure State where
-  mk ::
   «customer» : BitVec 2
   «write_accept_n_reg» : BitVec 1
   «Dcache_request_n» : BitVec 1
@@ -21,7 +20,6 @@ structure State where
   «write_request_n» : BitVec 1
 
 structure Input where
-  mk ::
   «iDcache_address» : BitVec 32
   «iDcache_request_n» : BitVec 1
   «iIcache_address» : BitVec 32
@@ -49,36 +47,49 @@ structure Input where
   «_input_11» : BitVec 1
 
 def vis_QF_BV_bcuvis32_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «customer» := 0#2
-    «write_accept_n_reg» := 1#1
-    «Dcache_request_n» := 0#1
-    «Icache_request_n» := 0#1
-    «Resetn» := 0#1
-    «data_in_next_cycle» := 0#1
-    «mem_ack» := 0#1
-    «mem_data_read_ack» := 0#1
-    «mem_enable_n» := 0#1
-    «write_request_n» := 0#1
-  },
-  next := fun (s : State) (i : Input) => {
-    «customer» := (if (s.«Resetn» == 1#1) then (if (((BitVec.ofBool (s.«customer» == 2#2)) ||| (BitVec.ofBool (s.«customer» == 3#2))) == 1#1) then (if ((BitVec.ofBool (s.«customer» == 3#2)) == 1#1) then (if (s.«mem_enable_n» == 1#1) then s.«customer» else (if (s.«data_in_next_cycle» == 1#1) then s.«customer» else (if ((BitVec.ofBool ((BitVec.zeroExtend 3 s.«mem_ack») == 0#3)) == 1#1) then 0#2 else s.«customer»))) else (if ((BitVec.ofBool (s.«mem_data_read_ack» == 1#1)) == 1#1) then s.«customer» else (if ((BitVec.ofBool ((BitVec.zeroExtend 3 s.«mem_ack») == 0#3)) == 1#1) then 0#2 else s.«customer»))) else (if ((BitVec.ofBool (s.«customer» == 1#2)) == 1#1) then (if ((BitVec.ofBool (s.«mem_data_read_ack» == 1#1)) == 1#1) then s.«customer» else (if ((BitVec.ofBool (s.«mem_ack» == 0#1)) == 1#1) then 0#2 else s.«customer»)) else (if ((BitVec.ofBool (s.«customer» == 0#2)) == 1#1) then (if ((~~~s.«Icache_request_n») == 1#1) then 1#2 else (if ((~~~s.«Dcache_request_n») == 1#1) then 2#2 else (if ((~~~s.«write_request_n») == 1#1) then 3#2 else s.«customer»))) else s.«customer»))) else s.«customer»)
-    «write_accept_n_reg» := (if (s.«Resetn» == 1#1) then (if ((BitVec.ofBool (s.«customer» == 3#2)) == 1#1) then (if (s.«mem_enable_n» == 1#1) then (if ((~~~(BitVec.ofBool (s.«customer» == 3#2))) == 1#1) then 1#1 else s.«write_accept_n_reg») else (if (s.«data_in_next_cycle» == 1#1) then (if ((~~~(BitVec.ofBool (s.«customer» == 3#2))) == 1#1) then 1#1 else s.«write_accept_n_reg») else (if ((BitVec.ofBool ((BitVec.zeroExtend 3 s.«mem_ack») == 0#3)) == 1#1) then 0#1 else 1#1))) else (if ((~~~(BitVec.ofBool (s.«customer» == 3#2))) == 1#1) then 1#1 else s.«write_accept_n_reg»)) else s.«write_accept_n_reg»)
-    «Dcache_request_n» := i.«iDcache_request_n»
-    «Icache_request_n» := i.«iIcache_request_n»
-    «Resetn» := i.«iResetn»
-    «data_in_next_cycle» := (if (s.«Resetn» == 1#1) then (if ((BitVec.ofBool (s.«customer» == 3#2)) == 1#1) then (if (s.«mem_enable_n» == 1#1) then 1#1 else (if (s.«data_in_next_cycle» == 1#1) then 0#1 else s.«data_in_next_cycle»)) else (if ((BitVec.ofBool (s.«customer» == 0#2)) == 1#1) then (if ((~~~s.«Icache_request_n») == 1#1) then s.«data_in_next_cycle» else (if ((~~~s.«Dcache_request_n») == 1#1) then s.«data_in_next_cycle» else (if ((~~~s.«write_request_n») == 1#1) then 0#1 else s.«data_in_next_cycle»))) else s.«data_in_next_cycle»)) else s.«data_in_next_cycle»)
-    «mem_ack» := i.«imem_ack»
-    «mem_data_read_ack» := i.«imem_data_read_ack»
-    «mem_enable_n» := i.«imem_enable_n»
-    «write_request_n» := i.«iwrite_request_n»
-  },
+  init := fun (o : State) (i : Input) => (
+    {
+      «customer» := 0#2
+      «write_accept_n_reg» := 1#1
+      «Dcache_request_n» := 0#1
+      «Icache_request_n» := 0#1
+      «Resetn» := 0#1
+      «data_in_next_cycle» := 0#1
+      «mem_ack» := 0#1
+      «mem_data_read_ack» := 0#1
+      «mem_enable_n» := 0#1
+      «write_request_n» := 0#1
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    let t0 : BitVec 1 := (BitVec.ofBool (s.«customer» == 3#2))
+    let t1 : BitVec 1 := (BitVec.ofBool ((BitVec.zeroExtend 3 s.«mem_ack») == 0#3))
+    let t2 : BitVec 2 := (if (t1 == 1#1) then 0#2 else s.«customer»)
+    let t3 : BitVec 1 := (BitVec.ofBool (s.«mem_data_read_ack» == 1#1))
+    let t4 : BitVec 1 := (BitVec.ofBool (s.«customer» == 0#2))
+    let t5 : BitVec 1 := (~~~s.«Icache_request_n»)
+    let t6 : BitVec 1 := (~~~s.«Dcache_request_n»)
+    let t7 : BitVec 1 := (~~~s.«write_request_n»)
+    let t8 : BitVec 1 := (if ((~~~t0) == 1#1) then 1#1 else s.«write_accept_n_reg»)
+    {
+      «customer» := (if (s.«Resetn» == 1#1) then (if (((BitVec.ofBool (s.«customer» == 2#2)) ||| t0) == 1#1) then (if (t0 == 1#1) then (if (s.«mem_enable_n» == 1#1) then s.«customer» else (if (s.«data_in_next_cycle» == 1#1) then s.«customer» else t2)) else (if (t3 == 1#1) then s.«customer» else t2)) else (if ((BitVec.ofBool (s.«customer» == 1#2)) == 1#1) then (if (t3 == 1#1) then s.«customer» else (if ((BitVec.ofBool (s.«mem_ack» == 0#1)) == 1#1) then 0#2 else s.«customer»)) else (if (t4 == 1#1) then (if (t5 == 1#1) then 1#2 else (if (t6 == 1#1) then 2#2 else (if (t7 == 1#1) then 3#2 else s.«customer»))) else s.«customer»))) else s.«customer»)
+      «write_accept_n_reg» := (if (s.«Resetn» == 1#1) then (if (t0 == 1#1) then (if (s.«mem_enable_n» == 1#1) then t8 else (if (s.«data_in_next_cycle» == 1#1) then t8 else (if (t1 == 1#1) then 0#1 else 1#1))) else t8) else s.«write_accept_n_reg»)
+      «Dcache_request_n» := i.«iDcache_request_n»
+      «Icache_request_n» := i.«iIcache_request_n»
+      «Resetn» := i.«iResetn»
+      «data_in_next_cycle» := (if (s.«Resetn» == 1#1) then (if (t0 == 1#1) then (if (s.«mem_enable_n» == 1#1) then 1#1 else (if (s.«data_in_next_cycle» == 1#1) then 0#1 else s.«data_in_next_cycle»)) else (if (t4 == 1#1) then (if (t5 == 1#1) then s.«data_in_next_cycle» else (if (t6 == 1#1) then s.«data_in_next_cycle» else (if (t7 == 1#1) then 0#1 else s.«data_in_next_cycle»))) else s.«data_in_next_cycle»)) else s.«data_in_next_cycle»)
+      «mem_ack» := i.«imem_ack»
+      «mem_data_read_ack» := i.«imem_data_read_ack»
+      «mem_enable_n» := i.«imem_enable_n»
+      «write_request_n» := i.«iwrite_request_n»
+    }
+  ),
   constraint := fun (s : State) (i : Input) => (
     true
   ),
   bad := fun (s : State) (i : Input) => (
     false || ((1#1 &&& (~~~((~~~(BitVec.ofBool (s.«customer» == 3#2))) ||| (BitVec.ofBool (s.«write_accept_n_reg» == 1#1))))) == 1#1)
-  ),
+  )
 }
 
 /-- Inductive invariant. -/

@@ -3,79 +3,66 @@
 Benchmarks are from
 `patronus-benchmarks/test_files/patronus_pdr_solved.csv`.
 They were translated with `~/RustroverProjects/patronus/tools/btor2lean` at
-patronus commit `b095ee9`. 11 of the 20 benchmarks were skipped because of the
-issues below.
+patronus commit `bcb4ce4`. That commit includes the fixes for shared
+subexpressions (`let` bindings) and for system-name sanitization. 16 of the 20
+benchmarks now translate, elaborate and are proved. The other 4 are blocked by
+the open issues below.
 
-## 1. Shared subexpressions are repeated, so output grows exponentially
+## Open issues
 
-`translate_expr` in `patronus-lean/src/lib.rs` recurses into every operand and
-builds a string each time. A BTOR2 node that is used `k` times is printed `k`
-times, so expressions with a lot of sharing grow exponentially.
+### 1. Structures with more than 256 fields
 
-| Benchmark | BTOR2 lines | Result |
-|---|---|---|
-| cal28 | 4124 | timed out after 60 s |
-| cal49 | 4335 | timed out after 60 s |
-| cal76 | 4247 | timed out after 60 s |
-| elevator_spec3_product19.cil | 4228 | timed out after 60 s, having written 3.2 GB |
-| a16-p89 | 2763 | finished, but the output is 9 MB |
-| Problem02_label43 | 4468 | finished, but the output is 1.4 MB, with one 1.3 MB line |
+Lean's compiler rejects constructors with more than 256 fields:
 
-Problem02_label43 still elaborates, with `maxHeartbeats 0` and a higher
-`maxRecDepth`. The smaller gen18 and gen26 also go past the default
-`maxRecDepth` (the 512-bit `BitVec.append` chains nest very deeply).
-
-**Possible fix:** give each shared node a name with `let` (or with
-auxiliary `def`s) instead of printing it inline, for example any node with more
-than one parent.
-
-## 2. Generated names are not valid Lean identifiers
-
-`sys.name` is used unchanged as the namespace and as the prefix of
-`<name>_sys`, `<name>_safe` and `<name>_trace_safe`. It is never escaped.
-
-| Benchmark | Generated namespace | Problem |
-|---|---|---|
-| 77.c | `77.c` | starts with a digit, and contains `.` |
-| minepump_spec5_product10.cil | `minepump_spec5_product10.cil` | `.` makes a nested namespace, and `…cil_sys` is wrong |
-| dblclockfft_butterfly_ck1-p119 | `dblclockfft_butterfly_ck1-p119` | contains `-` |
-| dblclockfft_butterfly_ck1-p46 | `dblclockfft_butterfly_ck1-p46` | contains `-` |
-| qspiflash_qflexpress_divfive-p20 | `qspiflash_qflexpress_divfive-p20` | contains `-` |
-| a16-p89 | `a16-p89` | contains `-` |
-
-The same names also make invalid module file names under the `Tests` lib glob:
-`-` is not allowed, and a `.` in the file name is read as a path separator.
-
-**Possible fix:** turn the system name into a valid identifier, for example by
-replacing characters that aren't alphanumeric or `_` with `_` and adding a
-prefix if it starts with a digit. Field names already go through
-`escape_name` (`«…»`), but that doesn't work here, because the name is joined
-with suffixes such as `_sys`.
-
-## 3. `BitVec.smtUDiv` / `BitVec.smtSDiv` are not defined
-
-`udiv` and `sdiv` are translated to `BitVec.smtUDiv` and `BitVec.smtSDiv`. That
-gives the SMT-LIB result for division by zero. Neither function is defined in
-`HwFormal` or in Lean core.
-
-- Affected: loopv3.
-
-**Possible fix:** define both in `HwFormal` (for example in a new
-`HwFormal/BitVec.lean`, imported from `HwFormal.lean`) and have the translator
-import it:
-
-```lean
-def BitVec.smtUDiv (a b : BitVec w) : BitVec w := if b = 0 then BitVec.allOnes w else a / b
-def BitVec.smtSDiv (a b : BitVec w) : BitVec w := ... -- SMT-LIB bvsdiv semantics
+```
+error: constructor 'a16_p89.State.mk' has too many fields
 ```
 
-Also check that `urem` (`BitVec.umod`), `srem` and `smod` match SMT-LIB when
-the divisor is zero.
+| Benchmark | Structure | Fields |
+|---|---|---|
+| a16-p89 | `State` | 361 |
+| elevator_spec3_product19.cil | `Input` | 364 |
 
-## 4. Smaller notes
+**Possible fix:** when a structure would go over the limit, split it into
+nested sub-structures (for example chunks of at most 256 fields), or group
+signals of the same width into arrays.
+
+### 2. `BitVec.append` widths in `if` branches don't unify
+
+In both dblclockfft designs, the two branches of an `if` are `append`s whose
+parts have different widths but whose total widths are equal:
+
+```lean
+(if (t0 == 1#1) then (-(BitVec.append t0 s.«r_dif_r»))            -- 1 + 16
+ else (BitVec.append 0#2 (BitVec.extractLsb 14 0 s.«r_dif_r»)))   -- 2 + 15
+```
+
+Lean elaborates the then branch first, with type `BitVec (1 + 16)`. It then
+unifies the else branch's `BitVec (?n + ?m)` with that type structurally, which
+gives `?n := 1`, and fails on `0#2`:
+
+```
+error: Application type mismatch: The argument 0#2 has type BitVec 2
+but is expected to have type BitVec 1 in the application (0#2).append
+```
+
+| Benchmark | Errors |
+|---|---|
+| dblclockfft_butterfly_ck1-p119 | lines 68, 72, … |
+| dblclockfft_butterfly_ck1-p46 | lines 66, 68, … |
+
+**Possible fix:** give `append` its result width explicitly, for example
+`(BitVec.append a b : BitVec 17)`. The `let` bindings already do this with
+`let tN : BitVec w := …`. The same problem can also come from other
+width-polymorphic forms where a branch's width is only implied by a sum.
+
+### 3. Smaller notes
 
 - **No `import Std.Tactic.BVDecide`.** Proofs that use `bv_decide` have to add
   this import by hand.
+- **`maxRecDepth` is still exceeded** on cal28, cal49, cal76, gen18, gen26 and
+  Problem02_label43 (Problem02 also needs `maxHeartbeats 0`). The proofs set
+  these options at the top of the namespace.
 - **Vacuous benchmark.** In ILA_AES_LOAD_problem the constraints can't be
   satisfied in any initial state. `ILA.__START__ = 1` at init, so they require
   `__ILA_SO_aes_status = 1 = aes_reg_state`, but `aes_reg_state` is initialized
@@ -83,15 +70,21 @@ the divisor is zero.
   cycle 0`. This is a property of the benchmark, not a translator bug, but the
   proof is trivially true.
 
+## Fixed in `bcb4ce4`
+
+- **Shared subexpressions were repeated, so output grew exponentially.** cal28,
+  cal49, cal76 and elevator used to time out, and elevator wrote 3.2 GB in 60 s.
+  All 20 benchmarks now translate in under a second. The largest output is
+  elevator, at 271 KB.
+- **Generated names were not valid Lean identifiers.** For example `77.c` is now
+  `System_77_c`, `a16-p89` is now `a16_p89`, and `….cil` is now `…_cil`. Files in
+  `tests/hwmcc/` are named after the namespace.
+
 ## Skipped benchmarks
 
 | Benchmark | Expected | Issue |
 |---|---|---|
-| cal28, cal49, cal76 | unsat | 1 |
+| a16-p89 | unsat | 1 |
 | elevator_spec3_product19.cil | sat | 1 |
-| a16-p89 | unsat | 1, 2 |
-| 77.c | unsat | 2 |
-| minepump_spec5_product10.cil | unsat | 2 |
-| dblclockfft_butterfly_ck1-p119, -p46 | unsat | 2 |
-| qspiflash_qflexpress_divfive-p20 | unsat | 2 |
-| loopv3 | unsat | 3 |
+| dblclockfft_butterfly_ck1-p119 | unsat | 2 |
+| dblclockfft_butterfly_ck1-p46 | unsat | 2 |
