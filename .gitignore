@@ -1,2 +1,6 @@
 /.lake
 .jj/
+target/
+Cargo.lock
+.idea/
+

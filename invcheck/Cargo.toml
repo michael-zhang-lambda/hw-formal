@@ -1,0 +1,10 @@
+[package]
+name = "invcheck"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88.0"
+
+[dependencies]
+baa = { version = "0.19.0", features = ["rand1"] }
+clap =  { version = "4.*", features = ["derive"] }
+patronus = "0.40.*"
