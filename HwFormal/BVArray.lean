@@ -32,6 +32,10 @@ def equals (a b : BVArray iw dw) : Bool :=
 def ofList (xs : List (BitVec dw)) : BVArray iw dw :=
   ⟨fun i => xs.getD i.toNat 0#dw, ()⟩
 
+/-- Write list of index-data pairs into array -/
+def writeList (a : BVArray iw dw) (ws : List (BitVec iw × BitVec dw)) : BVArray iw dw :=
+  ws.foldl (fun a (i, v) => a.write i v) a
+
 /-- Return string representation of array -/
 def toString (a : BVArray iw dw) : String :=
   "[" ++ "; ".intercalate ((List.range (2^iw)).map (fun i => ToString.toString (read a (BitVec.ofNat iw i)).toNat)) ++ "]"
