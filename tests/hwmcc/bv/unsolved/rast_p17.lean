@@ -3,8 +3,11 @@
 import HwFormal.TransSys
 import HwFormal.Trace
 import HwFormal.BVArray
+import Std.Tactic.BVDecide
 
 namespace rast_p17
+
+set_option maxRecDepth 100000
 
 structure State where
   «$auto$async2sync.cc:104:execute$11988» : BitVec 2
@@ -514,8 +517,71 @@ def rast_p17_sys : TransSys State Input State := {
   )
 }
 
-theorem rast_p17_safe : rast_p17_sys.safe := by sorry
+/-- Inductive invariant (found by Houdini over alignment/range/ordering templates, see
+`UNSOLVED.md`): every bounding-box coordinate in each pipeline stage is aligned to the
+sub-sample grid and lies in `[0, 2^19]`, valid boxes have `ll ≤ ur`, and while the test
+iterator is active the sample point lies inside its box. -/
+def Inv (s : State) : Prop :=
+  s.«$techmap\dut.test_iterator.$auto$verificsva.cc:1794:import$6421» = 1#1 ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11740»)) = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11740»)) = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11740»)) = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11740»)) = 0#10)) ∧
+  (BitVec.sle 0#24 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11740») = true) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11756»)) = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11756»)) = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11756»)) = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11756»)) = 0#10)) ∧
+  (BitVec.sle (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11756») 524288#24 = true) ∧
+  ((BitVec.extractLsb 1 1 s.«$auto$async2sync.cc:104:execute$11984») = 1#1 → (BitVec.sle (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11740») (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11756») = true)) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11732»)) = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11732»)) = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11732»)) = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11732»)) = 0#10)) ∧
+  (BitVec.sle 0#24 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11732») = true) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11748»)) = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11748»)) = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11748»)) = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11748»)) = 0#10)) ∧
+  (BitVec.sle (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11748») 524288#24 = true) ∧
+  ((BitVec.extractLsb 1 1 s.«$auto$async2sync.cc:104:execute$11984») = 1#1 → (BitVec.sle (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11732») (BitVec.extractLsb 47 24 s.«$auto$async2sync.cc:104:execute$11748») = true)) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11740»)) = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11740»)) = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11740»)) = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11740»)) = 0#10)) ∧
+  (BitVec.sle 0#24 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11740») = true) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11756»)) = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11756»)) = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11756»)) = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11756»)) = 0#10)) ∧
+  (BitVec.sle (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11756») 524288#24 = true) ∧
+  ((BitVec.extractLsb 0 0 s.«$auto$async2sync.cc:104:execute$11984») = 1#1 → (BitVec.sle (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11740») (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11756») = true)) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11732»)) = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11732»)) = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11732»)) = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11732»)) = 0#10)) ∧
+  (BitVec.sle 0#24 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11732») = true) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11748»)) = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11748»)) = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11748»)) = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11748»)) = 0#10)) ∧
+  (BitVec.sle (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11748») 524288#24 = true) ∧
+  ((BitVec.extractLsb 0 0 s.«$auto$async2sync.cc:104:execute$11984») = 1#1 → (BitVec.sle (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11732») (BitVec.extractLsb 23 0 s.«$auto$async2sync.cc:104:execute$11748») = true)) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 s.«$auto$async2sync.cc:104:execute$11736») = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 s.«$auto$async2sync.cc:104:execute$11736») = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 s.«$auto$async2sync.cc:104:execute$11736») = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 s.«$auto$async2sync.cc:104:execute$11736») = 0#10)) ∧
+  (BitVec.sle 0#24 s.«$auto$async2sync.cc:104:execute$11736» = true) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 s.«$auto$async2sync.cc:104:execute$11752») = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 s.«$auto$async2sync.cc:104:execute$11752») = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 s.«$auto$async2sync.cc:104:execute$11752») = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 s.«$auto$async2sync.cc:104:execute$11752») = 0#10)) ∧
+  (s.«$auto$async2sync.cc:104:execute$11980» = 1#1 → (BitVec.sle s.«$auto$async2sync.cc:104:execute$11736» s.«$auto$async2sync.cc:104:execute$11752» = true)) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 s.«$auto$async2sync.cc:104:execute$11728») = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 s.«$auto$async2sync.cc:104:execute$11728») = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 s.«$auto$async2sync.cc:104:execute$11728») = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 s.«$auto$async2sync.cc:104:execute$11728») = 0#10)) ∧
+  (BitVec.sle 0#24 s.«$auto$async2sync.cc:104:execute$11728» = true) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 s.«$auto$async2sync.cc:104:execute$11744») = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 s.«$auto$async2sync.cc:104:execute$11744») = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 s.«$auto$async2sync.cc:104:execute$11744») = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 s.«$auto$async2sync.cc:104:execute$11744») = 0#10)) ∧
+  (s.«$auto$async2sync.cc:104:execute$11980» = 1#1 → (BitVec.sle s.«$auto$async2sync.cc:104:execute$11728» s.«$auto$async2sync.cc:104:execute$11744» = true)) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 s.«$auto$async2sync.cc:104:execute$11716») = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 s.«$auto$async2sync.cc:104:execute$11716») = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 s.«$auto$async2sync.cc:104:execute$11716») = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 s.«$auto$async2sync.cc:104:execute$11716») = 0#10)) ∧
+  (BitVec.sle 0#24 s.«$auto$async2sync.cc:104:execute$11716» = true) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 s.«$auto$async2sync.cc:104:execute$11724») = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 s.«$auto$async2sync.cc:104:execute$11724») = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 s.«$auto$async2sync.cc:104:execute$11724») = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 s.«$auto$async2sync.cc:104:execute$11724») = 0#10)) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 s.«$auto$async2sync.cc:104:execute$11712») = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 s.«$auto$async2sync.cc:104:execute$11712») = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 s.«$auto$async2sync.cc:104:execute$11712») = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 s.«$auto$async2sync.cc:104:execute$11712») = 0#10)) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 s.«$auto$async2sync.cc:104:execute$11720») = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 s.«$auto$async2sync.cc:104:execute$11720») = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 s.«$auto$async2sync.cc:104:execute$11720») = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 s.«$auto$async2sync.cc:104:execute$11720») = 0#10)) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 s.«$auto$async2sync.cc:104:execute$11860») = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 s.«$auto$async2sync.cc:104:execute$11860») = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 s.«$auto$async2sync.cc:104:execute$11860») = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 s.«$auto$async2sync.cc:104:execute$11860») = 0#10)) ∧
+  (s.«$auto$async2sync.cc:104:execute$11992» = 1#1 → (BitVec.sle s.«$auto$async2sync.cc:104:execute$11716» s.«$auto$async2sync.cc:104:execute$11860» = true)) ∧
+  (s.«$auto$async2sync.cc:104:execute$11992» = 1#1 → (BitVec.sle s.«$auto$async2sync.cc:104:execute$11860» s.«$auto$async2sync.cc:104:execute$11724» = true)) ∧
+  ((s.«subSample_RnnU» = 0#2 → (BitVec.extractLsb 6 0 s.«$auto$async2sync.cc:104:execute$11856») = 0#7) ∧ (s.«subSample_RnnU» = 1#2 → (BitVec.extractLsb 7 0 s.«$auto$async2sync.cc:104:execute$11856») = 0#8) ∧ (s.«subSample_RnnU» = 2#2 → (BitVec.extractLsb 8 0 s.«$auto$async2sync.cc:104:execute$11856») = 0#9) ∧ (s.«subSample_RnnU» = 3#2 → (BitVec.extractLsb 9 0 s.«$auto$async2sync.cc:104:execute$11856») = 0#10)) ∧
+  (s.«$auto$async2sync.cc:104:execute$11992» = 1#1 → (BitVec.sle s.«$auto$async2sync.cc:104:execute$11856» s.«$auto$async2sync.cc:104:execute$11720» = true))
 
-theorem rast_p17_trace_safe : trace_safe rast_p17_sys := by sorry
+theorem inv_init : ∀ s i, rast_p17_sys.Init s i → rast_p17_sys.Constraint s i → Inv s := by
+  rintro s i ⟨o, rfl⟩ _
+  simp only [rast_p17_sys, Inv]; bv_decide
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 100000 in
+theorem inv_step : ∀ s s' i, Inv s → rast_p17_sys.Constraint s i → rast_p17_sys.Trans s s' i → Inv s' := by
+  rintro s s' i ih _ rfl
+  simp only [rast_p17_sys, Inv] at *
+  bv_decide (config := { timeout := 3000 })
+
+theorem inv_safe : ∀ s i, Inv s → rast_p17_sys.Constraint s i → ¬ rast_p17_sys.Bad s i := by
+  rintro s i ih _
+  simp only [TransSys.Bad, rast_p17_sys, Inv] at *
+  bv_decide
+
+theorem rast_p17_safe : rast_p17_sys.safe :=
+  rast_p17_sys.safe_of_inv Inv inv_init inv_step inv_safe
+
+theorem rast_p17_trace_safe : trace_safe rast_p17_sys :=
+  Trace.safe_of_inv rast_p17_sys Inv inv_init inv_step inv_safe
 
 end rast_p17

@@ -15,8 +15,25 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 | Status | Count | Files |
 |---|---|---|
-| Proved | 5 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0` |
-| Unsolved | 34 | the rest of this page |
+| Proved | 8 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10` |
+| Unsolved | 31 | the rest of this page |
+
+## Expected verdicts (SV-COMP-derived files)
+
+These come from the `.yml` task files in sv-benchmarks
+(`gitlab.com/sosy-lab/benchmarking/sv-benchmarks`, branch `main`), for property `unreach-call`.
+
+| File | Expected | Lean result |
+|---|---|---|
+| `Mono6_1` | false (unsafe) | proved unsafe |
+| `geo2_ll2_unwindbound1` | true | proved safe |
+| `prodbin_ll_unwindbound50` | true | proved safe |
+| `fermat1_ll` | true | proved safe |
+| `sqrt_Newton_pseudoconstant` | true | open |
+| `Problem13_label56` | true | open |
+| `Problem13_label59` | true | open |
+| `Problem15_label46` | true | open |
+| `Problem17_label22` | true | open |
 
 ## Methods that worked (reuse these)
 
@@ -42,6 +59,37 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
   good packet". The `inv_step` check needed
   `bv_decide (config := { timeout := 3000 })`, `set_option maxHeartbeats 0` and
   `set_option maxRecDepth 100000`. It takes about 8 minutes to check.
+- **Design-aware Houdini templates (`rast_p17`, `rast_p20`):** generic templates (constants,
+  pair equalities) failed. What worked was reading the Yosys source comments in the BTOR2 file
+  to identify each register's role, then generating candidates from those roles. The
+  `rast` design is a rasterizer: a bbox pipeline (R11 → R12 → R13) feeding a test iterator
+  that steps a sample point through the box by `2^(7+subSample)`. The roles were:
+  - per stage: the box corners `ll` and `ur`, and the stage's valid bit;
+  - the iterator's sample point.
+
+  The 99 candidates were:
+  - grid alignment of each coordinate, per `subSample` value;
+  - `0 ≤ c ≤ 2^19`;
+  - `valid → ll ≤s ur`;
+  - `TEST → ll ≤s sample ≤s ur`.
+
+  83 survived and implied safety; minimizing cut them to 39 (p17) and 40 (p20). The
+  property holds because the corners are grid-aligned, so the iterator hits `ur_x` exactly
+  instead of skipping past it and wrapping.
+
+  The generated `rast_*_sys` definition alone needs `set_option maxRecDepth 100000` at file
+  level. `smt2lean.py` (scratchpad) converts the invariant to Lean, including `extract` and
+  `bvsle`.
+- **The design's own formal assertions (`dspfilters_fastfir_second_p10`):** the BTOR2 came
+  from ZipCPU's `fastfir.v`. HWMCC made one assertion the `bad` and the others
+  `constraint`s, so the PHASE_TWO "internal pipeline state" assertion in the Verilog was
+  the missing strengthening. Houdini over candidates from it (keyed on
+  `f_counts_since_impulse`) left one gap: the bad CTI needed a negative tap. A concrete
+  simulation showed that is unreachable once the counter passes 1, because a negative tap
+  with a zero sample violates the abstract multiplier's sign assumption. Adding
+  `c ≥ 2 → tap ≥ 0` gave a 337-conjunct invariant. The Lean proof needs `TransSys.Constraint`
+  in the `simp only` set and file-level `maxHeartbeats 0`; it checks in about 95 s. See
+  METHODS.md §3.5.
 - **The `valid`/`reset0` encoding:** SV-COMP models translated by CPAchecker use this
   encoding. The invariant shape is
   `(reset0 = 0 ∧ valid = 0) ∨ (reset0 = 1 ∧ (valid = 1 → disjunction over pc))`.
@@ -95,7 +143,7 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 ### `sqrt_Newton_pseudoconstant` (2024/sosylab/float-benchs): 13 states, 167 inputs, 883 lets
 
-- **Expected:** probably safe (SV-COMP float tasks of this kind are usually `true`).
+- **Expected:** safe. The sv-benchmarks `sqrt_Newton_pseudoconstant.yml` gives `expected_verdict: true` for `unreach-call`.
 - **Program:** a double-precision Newton square-root loop. The result is asserted to lie in
   a range for inputs `d = 1..20`.
 - **Why it's hard:**
@@ -122,8 +170,9 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
   input from a small alphabet and runs a huge if-chain (`calculate_output`) that updates
   32-bit integers (`a1`, `a12`, `a23`, `a29`, ...) with arithmetic (`*`, `/`, `%`, `+`).
   Each benchmark asks whether one error label is reachable.
-- **Expected:** unknown. The label may be reachable (needs a counterexample) or not (needs
-  an invariant).
+- **Expected:** safe for all four. The sv-benchmarks `.yml` files give
+  `expected_verdict: true` for `unreach-call` (old filenames `Problem*_label*_true-unreach-call.c`),
+  so each needs an invariant, not a counterexample. Step 3 below won't apply.
 - **Why it's hard:**
   - The reachable values of the integer variables can be large, so neither BMC nor
     PDR-style tools converge.
@@ -147,28 +196,6 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 ## Hardware benchmarks
 
-### `rast_p17`, `rast_p20` (2020/mann): 21 states (24/48-bit), 24 inputs
-
-- **Design:** a triangle rasterizer. It computes a bounding box from three vertices
-  (`tri_R10S[k][0/1]`, a sign bit plus 23-bit magnitude) and steps an iterator through it.
-  p17 and p20 differ only in which coordinate half the property compares.
-- **Property:** an SVA assertion (verific `import$6421/6422`). After reset, while iterating
-  (`t10`), the iterator's coordinate stays ≤ the bounding-box limit, using a custom
-  sign-magnitude `ule`.
-- **Tried:**
-  - pono BMC to depth 60: `unknown` (300 s).
-  - pono k-induction to depth 25: `unknown` (900 s).
-- **Why it's hard:** the invariant is relational and data-dependent. The iterator's
-  position has to be tied to the stored bounding box, the sub-sample step size (`t21`, from
-  a 16-bit lookup table) and the FSM state `r11988`. None of that is a simple template.
-- **Possible approach:**
-  - Read the RTL semantics: which registers hold min/max x and y, the current position and
-    the step.
-  - Write the invariant "while active, min ≤ pos ≤ max + step, and the stored bounds match
-    the latched vertices" by hand.
-  - Use Houdini with templates `bvule S(a) S(b)` over same-width register pairs, guarded by
-    FSM literals, to discover the relational facts.
-
 ### `pgm_protocol_8_prop6_func_interl` (2019/beem): 178 states (119 × 8-bit), 120 inputs
 
 - **Model:** the BEEM PGM reliable-multicast protocol, with timer arrays `SN/NS/NR/RN_time_*`
@@ -187,18 +214,6 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
     (`X_time_k ≤ X_time_{k+1}` when `k < size`).
   - Or compute the reachable set explicitly from the original DVE model (BEEM ships them);
     the invariant could then be a summary of projected facts.
-
-### `dspfilters_fastfir_second_p10` (2019/wolf): 498 states, 5 inputs
-
-- **Not attempted** beyond pono BMC (timed out at 300 s).
-- **Why it's hard:** a ZipCPU-style fast FIR filter with long coefficient and sample delay
-  lines. The property probably relates a pipelined output to a reference computation, which
-  needs pipeline-correspondence invariants across hundreds of registers.
-- **Possible approach:**
-  - Houdini with `PAIRS=1`, restricted to same-width registers in neighbouring pipeline
-    stages, plus `GUARD` on the valid bits.
-  - Or derive the stage-k invariant ("tap register k equals input delayed k steps") from
-    the RTL structure.
 
 ### `a16_p75`, `xepic_a12` (2024/hkust/x-epic): 486 / 904 states
 

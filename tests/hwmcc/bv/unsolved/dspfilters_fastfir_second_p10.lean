@@ -3,8 +3,12 @@
 import HwFormal.TransSys
 import HwFormal.Trace
 import HwFormal.BVArray
+import Std.Tactic.BVDecide
 
 namespace dspfilters_fastfir_second_p10
+
+set_option maxRecDepth 100000
+set_option maxHeartbeats 0
 
 structure State where
   «FILTER[0].tapk.o_acc» : BitVec 23
@@ -1474,8 +1478,396 @@ def dspfilters_fastfir_second_p10_sys : TransSys State Input State := {
   )
 }
 
-theorem dspfilters_fastfir_second_p10_safe : dspfilters_fastfir_second_p10_sys.safe := by sorry
+/-- `V imp t` is the exact 18-bit product `t * imp` for every impulse value the design allows
+(`imp = ±2^z`); the abstract multiplier is exact on such operands. -/
+def V (imp t : BitVec 9) : BitVec 18 :=
+  if imp = 1#9 then BitVec.signExtend 18 t <<< 0 else
+  if imp = 511#9 then -(BitVec.signExtend 18 t <<< 0) else
+  if imp = 2#9 then BitVec.signExtend 18 t <<< 1 else
+  if imp = 510#9 then -(BitVec.signExtend 18 t <<< 1) else
+  if imp = 4#9 then BitVec.signExtend 18 t <<< 2 else
+  if imp = 508#9 then -(BitVec.signExtend 18 t <<< 2) else
+  if imp = 8#9 then BitVec.signExtend 18 t <<< 3 else
+  if imp = 504#9 then -(BitVec.signExtend 18 t <<< 3) else
+  if imp = 16#9 then BitVec.signExtend 18 t <<< 4 else
+  if imp = 496#9 then -(BitVec.signExtend 18 t <<< 4) else
+  if imp = 32#9 then BitVec.signExtend 18 t <<< 5 else
+  if imp = 480#9 then -(BitVec.signExtend 18 t <<< 5) else
+  if imp = 64#9 then BitVec.signExtend 18 t <<< 6 else
+  if imp = 448#9 then -(BitVec.signExtend 18 t <<< 6) else
+  if imp = 128#9 then BitVec.signExtend 18 t <<< 7 else
+  if imp = 384#9 then -(BitVec.signExtend 18 t <<< 7) else
+  if imp = 256#9 then -(BitVec.signExtend 18 t <<< 8) else
+  0#18
 
-theorem dspfilters_fastfir_second_p10_trace_safe : trace_safe dspfilters_fastfir_second_p10_sys := by sorry
+/-- Inductive invariant, following ZipCPU's own PHASE_TWO assertion in `fastfir.v`.
+`c = f_counts_since_impulse` counts the clock-enabled cycles since the impulse `f_impulse`
+(`_state_0`). When `c = 1`, each tap's `product` holds `tap_k * imp` and the accumulators are zero.
+When `c ≥ 2`, the products are zero and accumulator `k` holds `tap_(k-c+2) * imp` (zero if
+`k < c-2`). Outside an impulse window (`f_counts_to_clear ≠ 16`), the last sample was zero, so every
+product is zero. While `c ≥ 2`, every tap is non-negative. This holds because the abstract
+multiplier's sign assumption cannot be met by a negative tap with a zero sample. -/
+def Inv (s : State) : Prop :=
+  s.«f_counts_since_impulse».ule 17#10 = true ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[0].tapk.product» = V s.«_state_0» s.«FILTER[0].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[0].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[0].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[0].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[0].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[1].tapk.product» = V s.«_state_0» s.«FILTER[1].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[1].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[1].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[1].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[1].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[1].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[2].tapk.product» = V s.«_state_0» s.«FILTER[2].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[2].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[2].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[2].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[2].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[2].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[2].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[3].tapk.product» = V s.«_state_0» s.«FILTER[3].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[3].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[3].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[3].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[3].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[3].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[3].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[3].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[4].tapk.product» = V s.«_state_0» s.«FILTER[4].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[4].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[4].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[4].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[4].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[4].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[4].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[4].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[4].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[5].tapk.product» = V s.«_state_0» s.«FILTER[5].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[5].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[5].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[5].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[5].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[5].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[5].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[5].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[5].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[5].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[6].tapk.product» = V s.«_state_0» s.«FILTER[6].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[6].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[6].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[6].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[6].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[6].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[6].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[6].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[6].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[6].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[6].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[6].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[6].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[6].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[6].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[6].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[6].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[6].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[6].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[6].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[6].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[7].tapk.product» = V s.«_state_0» s.«FILTER[7].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[7].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[7].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[7].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[7].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[7].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[6].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[7].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[7].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[7].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[7].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[7].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[7].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[7].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[7].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[7].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[7].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[7].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[7].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[7].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[7].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[7].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[8].tapk.product» = V s.«_state_0» s.«FILTER[8].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[8].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[8].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[8].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[8].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[8].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[7].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[8].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[6].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[8].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[8].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[8].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[8].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[8].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[8].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[8].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[8].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[8].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[8].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[8].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[8].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[8].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[8].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[9].tapk.product» = V s.«_state_0» s.«FILTER[9].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[9].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[9].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[9].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[9].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[9].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[8].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[9].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[7].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[9].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[6].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[9].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[9].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[9].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[9].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[9].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[9].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[9].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[9].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[9].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[9].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[9].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[9].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[9].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[10].tapk.product» = V s.«_state_0» s.«FILTER[10].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[10].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[10].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[10].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[9].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[8].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[7].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[6].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[10].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[10].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[10].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[10].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[10].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[10].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[10].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[11].tapk.product» = V s.«_state_0» s.«FILTER[11].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[11].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[11].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[11].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[10].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[9].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[8].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[7].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[6].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[11].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[11].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[11].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[11].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[11].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[11].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[12].tapk.product» = V s.«_state_0» s.«FILTER[12].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[12].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[12].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[12].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[11].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[10].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[9].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[8].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[7].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[6].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[12].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[12].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[12].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[12].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[12].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[13].tapk.product» = V s.«_state_0» s.«FILTER[13].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[13].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[13].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[13].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[12].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[11].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[10].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[9].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[8].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[7].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[6].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[13].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[13].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[13].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[13].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[14].tapk.product» = V s.«_state_0» s.«FILTER[14].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[14].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[14].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[14].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[13].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[12].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[11].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[10].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[9].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[8].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[7].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[6].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[14].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[14].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[14].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[15].tapk.product» = V s.«_state_0» s.«FILTER[15].tapk.tap») ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → s.«FILTER[15].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse» = 1#10 → s.«FILTER[15].tapk.o_acc» = 0#23) ∧
+  (s.«f_counts_since_impulse» = 2#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[15].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 3#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[14].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 4#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[13].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 5#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[12].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 6#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[11].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 7#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[10].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 8#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[9].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 9#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[8].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 10#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[7].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 11#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[6].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 12#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[5].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 13#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[4].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 14#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[3].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 15#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[2].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 16#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[1].tapk.tap»)) ∧
+  (s.«f_counts_since_impulse» = 17#10 → s.«FILTER[15].tapk.o_acc» = BitVec.signExtend 23 (V s.«_state_0» s.«FILTER[0].tapk.tap»)) ∧
+  (s.«f_counts_to_clear» ≠ 16#10 → s.«FILTER[15].tapk.product» = 0#18) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[0].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[1].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[2].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[3].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[4].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[5].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[6].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[7].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[8].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[9].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[10].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[11].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[12].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[13].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[14].tapk.tap» = 0#1) ∧
+  (s.«f_counts_since_impulse».ule 1#10 = false → BitVec.extractLsb 8 8 s.«FILTER[15].tapk.tap» = 0#1)
+
+theorem inv_init : ∀ s i, dspfilters_fastfir_second_p10_sys.Init s i → dspfilters_fastfir_second_p10_sys.Constraint s i → Inv s := by
+  rintro s i ⟨o, rfl⟩ _
+  simp only [TransSys.Constraint, dspfilters_fastfir_second_p10_sys, Inv, V]; bv_decide
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 100000 in
+theorem inv_step : ∀ s s' i, Inv s → dspfilters_fastfir_second_p10_sys.Constraint s i → dspfilters_fastfir_second_p10_sys.Trans s s' i → Inv s' := by
+  rintro s s' i ih hc rfl
+  simp only [TransSys.Constraint, dspfilters_fastfir_second_p10_sys, Inv, V] at *
+  bv_decide (config := { timeout := 3000 })
+
+set_option maxHeartbeats 0 in
+theorem inv_safe : ∀ s i, Inv s → dspfilters_fastfir_second_p10_sys.Constraint s i → ¬ dspfilters_fastfir_second_p10_sys.Bad s i := by
+  rintro s i ih hc
+  simp only [TransSys.Bad, TransSys.Constraint, dspfilters_fastfir_second_p10_sys, Inv, V] at *
+  bv_decide (config := { timeout := 3000 })
+
+
+theorem dspfilters_fastfir_second_p10_safe : dspfilters_fastfir_second_p10_sys.safe :=
+  dspfilters_fastfir_second_p10_sys.safe_of_inv Inv inv_init inv_step inv_safe
+
+theorem dspfilters_fastfir_second_p10_trace_safe : trace_safe dspfilters_fastfir_second_p10_sys :=
+  Trace.safe_of_inv dspfilters_fastfir_second_p10_sys Inv inv_init inv_step inv_safe
 
 end dspfilters_fastfir_second_p10
