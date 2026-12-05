@@ -150,6 +150,61 @@ What worked was reading the design first:
    implications). The generated `rast_*_sys` definition alone needs file-level
    `set_option maxRecDepth 100000`.
 
+#### Unnamed designs: CTI-driven refinement (`a16_p75`)
+
+`a16_p75` (2024/hkust/x-epic) has no register names, and pono timed out. **Model checkers
+were deliberately not used to produce the invariant**: no tool solved this benchmark, and the
+goal is an invariant that is understood. The workflow:
+
+1. **Recover the structure from the next-state functions.** Dump every state's next-state
+   function in compact form, with `concat` chains of single-bit states folded into
+   `CAT[...]` (`a16/nexts.txt`). Expand selected helper terms one level at a time
+   (`a16/show.py`). This showed:
+   - write enables shared by groups of registers, which are entries of a 4-entry buffer;
+   - thermometer allocation (entry `k` only when entries `< k` are valid);
+   - a 4×4 age matrix picking the oldest ready entry;
+   - per-entry 2-bit word offsets that start at address bit 2 and count consumed words;
+   - stale bits set on a redirect;
+   - a next-line fetch address `s_80`;
+   - a PC `s_0` that advances by 1 or 2 halfwords.
+
+   States `470–485` are an SVA-style monitor. `476` is the checked assertion (registered, so
+   `bad = ¬s_476`). The others record the previous cycle's environment assumptions, and the
+   `constraint` requires them to be 1.
+2. **Write candidates from the roles** (`a16/gen.py`), as word-level facts over
+   reconstructed fields (a 32-bit address from 32 single-bit states, offsets, age rows):
+   - the property per entry;
+   - age-matrix shape;
+   - consecutive lines in age order;
+   - the frontier `s_80 = (youngest line + 1) << 3`;
+   - offsets.
+3. **Refine one CTI at a time.** `hlog.py` is a Houdini that logs which candidate drops in
+   each round. `ctiq.py` prints the counterexample to induction for one candidate as a
+   per-entry table (valid, stale, offset, age row, address, line, PC, `s_80`). Each CTI
+   showed one wrong belief about the design:
+
+   | CTI showed | Fix |
+   |---|---|
+   | Entry compared with a non-adjacent older entry | Only the *immediately* older live entry |
+   | Invalid entries keep stale age rows | Guard age facts with the entry's valid bit |
+   | A redirect without `i_3` allocates from the old `s_80` | That input violates an assumption that is checked one cycle late (`s_480`), so guard every candidate with all monitor bits |
+   | `s_470 = 1` makes most of the constraint vacuous | Add `s_470 = 0` and `s_474 = 0` |
+   | A used-up oldest entry, a consumed younger one | "Younger offset is 0" only if the immediately older entry isn't used up |
+   | Used-up entries freed out of order | Chain and frontier facts only for fresh entries, plus "used-up entries are older than fresh ones" |
+   | Empty buffer | `s_484 ∧ no fresh entry → s_80[31:2] = P` |
+   | Invariant inductive but `bad` not excluded | Add the registered check `s_476 = 1` |
+
+4. **Lean.** `smt2lean2.py` converts the 108 surviving candidates and infers widths for
+   `concat`, `bvadd` and `zero_extend`. The template is the same as for `dspfilters`
+   (`TransSys.Constraint` in the `simp only` sets, file-level `maxHeartbeats 0`), and the file
+   checks in about 10 s.
+
+**General lessons:**
+- In HWMCC files built from SVA monitors, assumptions about inputs show up as monitor
+  registers one cycle later, so the invariant must be guarded by them.
+- When the reachable states contain garbage fields (invalid entries), guard every fact by the
+  owning valid bit.
+
 ### 3.5 Invariants from the design's own formal assertions
 
 **Used for:** `dspfilters_fastfir_second_p10` (ZipCPU's `fastfir.v`, 16 taps). pono BMC and
@@ -284,6 +339,12 @@ moved into the repo if they are to be kept** (for example to a `tools/` director
 | `scratch/inv2lean.py` | Existing | SMT candidates → Lean (equalities and implications only). |
 | `scratch/smt2lean.py` | New | SMT candidates → Lean `Inv`, also handling `extract`, `bvsle/bvule/bvslt/bvult`, `and` and `=>`. Reads the `---MIN---` section. |
 | `scratch/rast_cands.py` | New | Generates the design-aware candidates for `rast` (alignment, range, ordering, sample-in-box) from register roles. |
+| `scratch/a16/show.py` | New | Prints selected helper terms of a model with `concat` chains folded and small helpers inlined to a chosen depth. Used to read unnamed designs. |
+| `scratch/a16/gen.py` | New | The `a16_p75` fetch-buffer candidates (entries, age matrix, frontier, PC relation), guarded by the monitor bits. |
+| `scratch/a16/hlog.py` | New | Houdini that logs which candidates drop in each round, so the first wrong belief is visible. Writes `<cands>.surv`. |
+| `scratch/a16/ctiq.py` | New | For one candidate, finds a counterexample to induction (CTI) assuming the others and prints it as a per-entry table of buffer fields. |
+| `scratch/smt2lean2.py` | New | SMT → Lean with width inference (`concat`, `bvadd`, `zero_extend`, `not`, `#b` literals). |
+| `scratch/aig/btor2v.py` | New (not used for proofs) | BTOR2 → Verilog → (yosys) AIGER. It was written to try ABC `pdr` on `a16_p75`, which was then **dropped on purpose**: invariants for unsolved benchmarks must come from understanding the design. |
 | `scratch/dsp/gen.py` | New | Generates the `fastfir` candidates from the PHASE_TWO assertion (§3.5). |
 | `scratch/dsp/cti.py` | New | Prints a bad CTI under a Houdini result, showing the key registers and inputs. |
 | `scratch/dsp/sim.py` | New | Concrete step-by-step simulation with bitwuzla: fixed inputs, free abstract inputs solved for, the constraint enforced, `bad` checked at each step. If a step is infeasible, it bisects the flattened constraint to find the conflicting conjuncts. |
@@ -336,13 +397,16 @@ moved into the repo if they are to be kept** (for example to a `tools/` director
    hand. The invariant is usually a `pc` disjunction plus the program's loop invariant.
    - Nonlinear arithmetic: use §3.1.
    - Unsafe with a deep bug: use §3.2.
-3. **Hardware from an open-source formal testbench** (ZipCPU, YosysHQ, ...): fetch the
+3. **Unnamed hardware** (no Yosys names, e.g. x-epic): reconstruct the structure from the
+   next-state functions (`show.py`), guard every candidate with the monitor bits, then refine
+   role-based candidates CTI by CTI (`hlog.py`, `ctiq.py`; §3.4).
+4. **Hardware from an open-source formal testbench** (ZipCPU, YosysHQ, ...): fetch the
    source and turn its other `assert`s into candidates (§3.5).
-4. **Hardware with a recognizable structure** (FIFO, pipeline, iterator): name the
+5. **Hardware with a recognizable structure** (FIFO, pipeline, iterator): name the
    registers' roles from the Yosys comments, then either write the invariant directly or
    generate role-based Houdini candidates (§3.4).
-5. **Protocol or puzzle models with a moderate reachable set** (up to about 10⁸ states):
+6. **Protocol or puzzle models with a moderate reachable set** (up to about 10⁸ states):
    compile to C, BFS, then mine lemmas (§3.6). If the property is unsafe, the BFS gives the
    shortest counterexample for free.
-6. If `bv_decide` times out on a correct obligation, raise `timeout`, `maxHeartbeats` and
+7. If `bv_decide` times out on a correct obligation, raise `timeout`, `maxHeartbeats` and
    `maxRecDepth` (§3.3) before restructuring the proof.

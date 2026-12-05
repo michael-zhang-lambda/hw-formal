@@ -15,8 +15,8 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 | Status | Count | Files |
 |---|---|---|
-| Proved | 8 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10` |
-| Unsolved | 31 | the rest of this page |
+| Proved | 9 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75` |
+| Unsolved | 30 | the rest of this page |
 
 ## Expected verdicts (SV-COMP-derived files)
 
@@ -90,6 +90,31 @@ These come from the `.yml` task files in sv-benchmarks
   `c ≥ 2 → tap ≥ 0` gave a 337-conjunct invariant. The Lean proof needs `TransSys.Constraint`
   in the `simp only` set and file-level `maxHeartbeats 0`; it checks in about 95 s. See
   METHODS.md §3.5.
+- **Understanding the design, refined with counterexamples to induction (CTIs) (`a16_p75`):**
+  the BTOR2 has no names. Reading the next-state functions showed a 4-entry instruction-fetch
+  line buffer:
+  - Each entry has valid, stale and 2-bit word-offset fields, a 4-bit age row and a 32-bit line
+    address. Entries are allocated thermometer-style, and the oldest ready entry is picked
+    with an age matrix.
+  - A fetch-address register `s_80`, the PC `s_0`, and an SVA-style monitor block whose
+    registers become the constraints.
+
+  The property says the oldest ready entry's word address equals the PC's. Candidates were
+  written from those roles and refined one CTI at a time:
+  - Use only the *immediately* older entry when stating "consecutive lines".
+  - Guard age facts by validity; age rows of invalid entries hold garbage.
+  - Guard everything by the monitor bits. The environment assumptions (e.g. `i_1 → i_3`) act
+    one cycle late, so a post-state reached by an illegal input only has a cleared monitor
+    bit.
+  - Add the constants `s_470 = s_474 = 0`; otherwise the `ite s_470 1 …` guards make the
+    constraint vacuous.
+  - Used-up entries can be freed out of order, so chain and frontier facts hold only for
+    fresh (not used-up) entries. Add "used-up entries are older than fresh ones".
+  - With no fresh entry, `s_80[31:2] = P`.
+  - Add the registered check `s_476 = 1`.
+
+  108 candidates are inductive and imply safety. Lean checks the whole file in about 10 s.
+  No model checker was used to produce the invariant. See METHODS.md §3.4.
 - **The `valid`/`reset0` encoding:** SV-COMP models translated by CPAchecker use this
   encoding. The invariant shape is
   `(reset0 = 0 ∧ valid = 0) ∨ (reset0 = 1 ∧ (valid = 1 → disjunction over pc))`.
@@ -215,16 +240,16 @@ These come from the `.yml` task files in sv-benchmarks
   - Or compute the reachable set explicitly from the original DVE model (BEEM ships them);
     the invariant could then be a summary of projected facts.
 
-### `a16_p75`, `xepic_a12` (2024/hkust/x-epic): 486 / 904 states
+### `xepic_a12` (2024/hkust/x-epic): 904 states
 
-- **Related:** the same family as the solved `a16_p89`, where constant facts were enough.
-- **Tried:** Houdini with constant candidates only (`PAIRS=0`). The result was inductive
-  (8 / 32 facts) but did not imply safety.
-- **Possible approach:**
-  - Read `bad` to find the few registers involved, then add pair equalities and guarded
-    equalities limited to that region (cone of influence) to avoid the quadratic blowup.
-  - Many registers start uninitialized (oracle `o`), so the invariant may need
-    `reset-done → ...` guards, as with the `cal*` designs.
+- **Related:** the same family as `a16_p75` (proved, see "Methods that worked") and the solved
+  `a16_p89`.
+- **Possible approach:** reuse the `a16_p75` recipe:
+  - read the monitor registers (assertions turned into assumptions) and guard every
+    candidate with them;
+  - recover the buffer, queue or pointer structure from the next-state functions;
+  - refine role-based candidates one counterexample to induction (CTI) at a time with
+    `hlog.py` and `ctiq.py`.
 
 ### Miters: `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter` (2025/hkust): 541 / 440 / 576 states
 
