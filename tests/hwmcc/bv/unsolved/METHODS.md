@@ -267,8 +267,11 @@ set (below) all failed. The proof came from writing down *why* the protocol is s
    variable XOR'd with its initial value (all-zero *is* the initial state), and a process's
    initial location is encoded by its location bit being 0.
 2. **Compile the BTOR2 to C and run BFS** (`btor2c.py`, `bfs.c`): 3,069,390 reachable states
-   in 2 minutes, equal to the published BEEM count. `bad` is unreachable. The reachable set
-   (`states.bin`, decoded by `cols.py`) is used only to *test* hand-written candidates before
+   in 2 minutes, equal to the published BEEM count. `bad` is unreachable. This agrees with
+   `expected-results.txt` in the 2012 `beem-btor` archive (shipped in HWMCC'19's
+   `beem_btor.tar.xz`), which lists `pgm_protocol.8.prop6: safe` from an explicit-state
+   model checker. So the verdict was already known; what was new is an inductive invariant.
+   The reachable set (`states.bin`, decoded by `cols.py`) is used only to *test* hand-written candidates before
    any SMT call (`prune.py`), never to generate them.
 3. **Dead end: mined lemmas.** `cegar.py`/`cegar2.py` strengthened with value-pair relations
    and 3-variable blocking cubes from the reachable set. The cube count grew linearly

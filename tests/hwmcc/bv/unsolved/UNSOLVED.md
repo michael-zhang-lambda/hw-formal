@@ -18,6 +18,19 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 | Proved | 10 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `pgm_protocol_8_prop6_func_interl` |
 | Unsolved | 29 | the rest of this page |
 
+## Prior results for the proved benchmarks
+
+"Unsolved" means no HWMCC'25 solver answered within 3600 s (7 configurations each). Earlier
+records, checked against the HWMCC'19, '20, '24 and '25 result tables:
+
+| File | Earlier verdict | Source |
+|---|---|---|
+| `pgm_protocol_8_prop6_func_interl` | safe | `expected-results.txt` in HWMCC'19's `beem_btor.tar.xz` (explicit-state checker, 2012) |
+| `dspfilters_fastfir_second_p10` | safe | HWMCC'20 bv track: `uns` from 9 of 10 solvers (abc, abc17, avr, avy, btormc, cosa2, nuxmv, pdtrav, pono) |
+| `rast_p17` | none | HWMCC'20: every solver timed out or returned unknown |
+| `rast_p20`, `fifo_p0`, `a16_p75` | none | not in the '19/'20/'24 tables; HWMCC'25 timeouts only |
+| `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll` | true (expected) | sv-benchmarks `.yml` labels (below); individual SV-COMP tool results not checked |
+
 ## Expected verdicts (SV-COMP-derived files)
 
 These come from the `.yml` task files in sv-benchmarks
