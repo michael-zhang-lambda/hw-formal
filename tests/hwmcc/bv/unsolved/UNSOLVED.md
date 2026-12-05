@@ -15,8 +15,8 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 | Status | Count | Files |
 |---|---|---|
-| Proved | 9 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75` |
-| Unsolved | 30 | the rest of this page |
+| Proved | 10 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `pgm_protocol_8_prop6_func_interl` |
+| Unsolved | 29 | the rest of this page |
 
 ## Expected verdicts (SV-COMP-derived files)
 
@@ -90,6 +90,19 @@ These come from the `.yml` task files in sv-benchmarks
   `c ≥ 2 → tap ≥ 0` gave a 337-conjunct invariant. The Lean proof needs `TransSys.Constraint`
   in the `simp only` set and file-level `maxHeartbeats 0`; it checks in about 95 s. See
   METHODS.md §3.5.
+- **A protocol's own safety argument, written over message "slots" (`pgm_protocol_8_prop6_func_interl`):**
+  BEEM PGM multicast, property "RN channel never reaches 7 NAKs". Mined pair relations and
+  blocking cubes from the 3M-state reachable set never converged. What worked was the DVE
+  source plus a timing argument:
+  - the receiver's `RXW_LEAD` trails `TXW_LEAD` by at most 4, because the latest SPM carries
+    `TXW_LEAD − c` and an SPM is in flight ≤ 6 ticks while advances need `x ≥ 5`;
+  - RN holds strictly increasing NAKs in `[TXW_LEAD − 4, RXW_LEAD]`, so at most 5.
+
+  Each fact is stated per slot (channel entry, element- or receiver-held message) with
+  elapsed time `base − time`, reading fields through the channel processes' handshake
+  states. The reachable set only *tests* candidates. Houdini over the design facts plus
+  well-formedness helpers went SAFE after 7 CTI fixes; 781 conjuncts after unsat-core
+  minimization, about 20 s in Lean. See METHODS.md §3.6.
 - **Understanding the design, refined with counterexamples to induction (CTIs) (`a16_p75`):**
   the BTOR2 has no names. Reading the next-state functions showed a 4-entry instruction-fetch
   line buffer:
@@ -220,25 +233,6 @@ These come from the `.yml` task files in sv-benchmarks
 ---
 
 ## Hardware benchmarks
-
-### `pgm_protocol_8_prop6_func_interl` (2019/beem): 178 states (119 × 8-bit), 120 inputs
-
-- **Model:** the BEEM PGM reliable-multicast protocol, with timer arrays `SN/NS/NR/RN_time_*`
-  and channel sizes. The property: when automaton `r` is in state `r4`, `RN_size < 7`.
-- **Tried:**
-  - pono BMC to depth 60 and k-induction to depth 25: both `unknown`.
-  - Houdini with 2,440 constant and upper-bound candidates (`S(k) ≤ c`): 293 inductive
-    facts, not enough.
-- **Why it's hard:** the channel size only stays bounded because of the protocol logic. It
-  relates the channel contents, the sliding window (`TXW_SIZE`, `RXW_SIZE`, `sqn_global`)
-  and the process control states, and BEEM state spaces for `.8` instances run to millions
-  of states.
-- **Possible approach:**
-  - Add relational templates: `size_X ≤ size_Y + c`, implications from process control
-    state (`a_*` bits) to size bounds, and ordering of the timer slots
-    (`X_time_k ≤ X_time_{k+1}` when `k < size`).
-  - Or compute the reachable set explicitly from the original DVE model (BEEM ships them);
-    the invariant could then be a summary of projected facts.
 
 ### `xepic_a12` (2024/hkust/x-epic): 904 states
 

@@ -255,41 +255,57 @@ So the extra assertions are available in the source but missing from the invaria
 original `ifdef FORMAL` block first. When a CTI looks like a real bug, simulate it from
 `init` before trusting it: `constraint`s can make apparently legal states unreachable.
 
-### 3.6 Explicit-state exploration plus mined lemmas (in progress)
+### 3.6 Protocol models: explicit-state exploration to check, the protocol's own argument to prove (`pgm`)
 
-**Used for:** `pgm_protocol_8_prop6_func_interl`, a BEEM protocol model. Houdini with
-bound templates (2,440 candidates) and pono k-induction both failed.
+**Used for:** `pgm_protocol_8_prop6_func_interl`, a BEEM protocol model (sender, clock,
+network element, receiver and four timed FIFO channels, interleaved). Houdini with bound
+templates (2,440 candidates), pono k-induction, and cube-based strengthening from the reachable
+set (below) all failed. The proof came from writing down *why* the protocol is safe.
 
-1. **Check the step semantics with SMT** (`smtq.py`):
-   - a valid step fires exactly one transition input `f###`;
-   - `dve_invalid` is absorbing.
-
-   So the reachable valid states are exactly a BFS over single-transition steps from the
-   all-zero state. The BEEM encoding stores each variable XOR'd with its initial value, so
-   all-zero *is* the initial state.
-2. **Compile the BTOR2 to C and run BFS** (`btor2c.py`, `bfs.c`).
-   - It finds 3,069,390 reachable states in 2 minutes. That equals the published BEEM count
-     for `pgm_protocol.8`, which checks the compiler.
-   - `bad` is unreachable, so the benchmark is safe.
-3. **Mine lemmas from the reachable set** (`mine.c`): for each variable, its observed value
-   set; for each pair of the 135 non-constant variables, its observed table of value pairs.
-4. **Strengthen guided by counterexamples to induction (CTIs)** (`cegar.py`).
-   - Every candidate holds in all reachable states, guarded by `dve_invalid = 0 → …`.
-   - When consecution or safety fails, the SMT model's pre-state must be unreachable, so it
-     violates some mined unary or pair relation. Those violated relations are added as new
-     candidates; this is the IC3 idea of strengthening instead of dropping.
-   - Candidates are dropped Houdini-style only when the pre-state satisfies every mined
-     relation.
-   - First run: after about 1,780 lemmas, the loop cycled. A pre-state satisfied *every*
-     mined unary and pair relation and still stepped outside them, so pairwise relations
-     alone are not inductive, and dropping (always-true) lemmas was the wrong response.
-   - Second run (`cegar2.py` with `proj.c`): such a pre-state is instead blocked with a
-     small cube. `proj.c` loads `states.bin` column-wise. It greedily picks variables
-     until no reachable state agrees with the CTI on all of them, then removes unneeded
-     ones. The lemma `dve_invalid = 0 → ¬(x₁ = v₁ ∧ x₂ = v₂ ∧ x₃ = v₃)` is again true in
-     every reachable state. Almost all cubes have 3 variables, a few have 4.
-5. **Lean** (pending): the resulting lemma conjunction becomes `Inv`, checked with
-   `bv_decide` like the others.
+1. **Check the step semantics with SMT** (`smtq.py`): a valid step fires exactly one
+   transition input `f###`, and `dve_invalid` is absorbing. The BEEM encoding stores each
+   variable XOR'd with its initial value (all-zero *is* the initial state), and a process's
+   initial location is encoded by its location bit being 0.
+2. **Compile the BTOR2 to C and run BFS** (`btor2c.py`, `bfs.c`): 3,069,390 reachable states
+   in 2 minutes, equal to the published BEEM count. `bad` is unreachable. The reachable set
+   (`states.bin`, decoded by `cols.py`) is used only to *test* hand-written candidates before
+   any SMT call (`prune.py`), never to generate them.
+3. **Dead end: mined lemmas.** `cegar.py`/`cegar2.py` strengthened with value-pair relations
+   and 3-variable blocking cubes from the reachable set. The cube count grew linearly
+   (445 cubes at round 713) without converging: cubes don't capture timing.
+4. **Get the source.** The BEEM archive (paradise.fi.muni.cz/data/beem_models_data.tar.gz)
+   has `pgm_protocol.8.dve`; property 6 is "receiver in `r4` and `RN_size ≥ 7`".
+5. **The protocol argument** (`pgm2/views.py`, about 400 conjuncts once unrolled over slots):
+   - *Lag.* `RXW_LEAD` is at least the value of the last SPM the receiver processed. The
+     sender's latest SPM carries `TXW_LEAD − c`. If it is delivered, `TXW_LEAD − RXW_LEAD ≤ c`;
+     if it is in flight, the previous SPM (3 advances earlier) was delivered, so the lag is
+     at most `c + 3`.
+   - *Timing.* A message is in flight at most 6 ticks (3 per hop; the clock cannot tick while
+     a message is due). Each `TXW_LEAD` advance (and each window-trail step once
+     `TXW_LEAD = 12`) needs `x ≥ 5` and resets `x`. So for every in-flight SPM with elapsed
+     time `E`: `x ≤ E` with no reset since, or `x + 5 ≤ E` with one; never two. Hence `c ≤ 1`
+     while an SPM is in flight, and the lag is at most 4.
+   - *NAKs.* The receiver enqueues NAK `RXW_LEAD+1` and then increments `RXW_LEAD`. So RN holds
+     strictly increasing values `≤ RXW_LEAD`, each `≥ TXW_LEAD − 3` when inserted. A NAK lives
+     at most 3 ticks, so `TXW_LEAD` advances at most once meanwhile: `v ≥ TXW_LEAD − 3`, or
+     `v ≥ TXW_LEAD − 4 ∧ x ≤ E`. Five distinct values fit in `[TXW_LEAD − 4, TXW_LEAD]`, so
+     `RN_size ≤ 6`, and `bad` is unreachable.
+   - *Message views.* Each fact quantifies over "slots": channel entries, the element's held
+     message and the receiver's held message, with elapsed time `base − time`. The channel
+     processes hand a 3-field message over in 3 synchronous steps and shift `buf_0`, `buf_1`,
+     `buf_2`, then the times, at different steps, so each slot's fields are read through an
+     `ite` on the channel's location (`chan_slots`).
+6. **Helpers and refinement.** Well-formedness facts (`helpers.py`: handshake coupling between
+   sender/element/receiver and channel locations, in-progress message fields, times ≤ 3,
+   sequence bookkeeping `TXW_TRAIL = max(1, TXW_LEAD − 4)`), plus each variable's observed
+   range (`ranges.py`). Houdini (`run.sh` → `hlog.py`) then showed which design facts broke
+   first, and `ctiat.sh` printed each CTI against the candidates alive at that point. Fixes, in
+   order: the `out_k` shift order of the trail field; `close ≤ 1`; that the close SPM needs
+   `TXW_TRAIL = 13`, which needs window-trail steps that also reset `x`; and `c = 3 → x = 0 ∧
+   TXW_TRAIL = 8` at `TXW_LEAD = 12`. Seven iterations reached `SAFE` with 935 conjuncts.
+7. **Lean.** `minimize.py` closes the safety unsat core under "premises needed at the next
+   step" (781 conjuncts). `tolean.py` emits them with decoded names (`s.v ^^^ k`), and
+   `bv_decide` checks `inv_init`, `inv_step` and `inv_safe`.
 
 If the property had been reachable, the BFS parent pointers would give a shortest
 counterexample, which converts directly to `cex_inp`.
@@ -362,6 +378,14 @@ moved into the repo if they are to be kept** (for example to a `tools/` director
 | `scratch/pgm/coi.py` | New | Cone of influence of `bad` over the SMT model (173 of 178 `pgm` states). |
 | `scratch/pgm/proj.c` | New | Server: given a CTI state, returns a small set of variables whose joint values occur in no reachable state (a blocking cube). |
 | `scratch/pgm/cegar2.py` | New | `cegar.py` plus cube blocking from `proj.c` instead of dropping lemmas. Logs to `cegar2.log` and saves lemmas every 20 rounds. |
+| `scratch/pgm/cols.py` | New | Loads `states.bin` column-wise and undoes the BEEM XOR encoding (decoded value per variable per reachable state). |
+| `scratch/pgm2/dsl.py` | New | Candidate DSL over decoded variable names: compiles each formula to SMT (stored XOR encoding) and to a Python check. `at(proc, loc)` decodes control locations. |
+| `scratch/pgm2/views.py` | New | The protocol invariant for `pgm` (lag, SPM timing, NAK window), stated over message slots with handshake-aware field views. |
+| `scratch/pgm2/helpers.py`, `ranges.py` | New | Well-formedness helpers (handshake coupling, in-progress fields, sequence bookkeeping) and observed per-variable ranges. |
+| `scratch/pgm2/prune.py` | New | Checks DSL candidates on (a sample of) the reachable states before any SMT call. |
+| `scratch/pgm2/run.sh`, `ctiat.sh`, `drops.py`, `ctiq.py` | New | Houdini driver; CTI for a candidate against the set alive when it dropped, printed in protocol terms; drop order. |
+| `scratch/pgm2/minimize.py` | New | Shrinks an inductive invariant by closing the safety unsat core under next-step unsat cores (bitwuzla). |
+| `scratch/pgm2/tolean.py` | New | Emits `Inv` in Lean from DSL candidates with decoded names (`s.v ^^^ k`). |
 
 ### Model checking and triage
 
@@ -406,7 +430,9 @@ moved into the repo if they are to be kept** (for example to a `tools/` director
    registers' roles from the Yosys comments, then either write the invariant directly or
    generate role-based Houdini candidates (§3.4).
 6. **Protocol or puzzle models with a moderate reachable set** (up to about 10⁸ states):
-   compile to C, BFS, then mine lemmas (§3.6). If the property is unsafe, the BFS gives the
-   shortest counterexample for free.
+   compile to C and BFS. If the property is unsafe, the BFS gives the shortest
+   counterexample for free. If safe, get the model's source and write its safety argument
+   per message slot, testing candidates on the reachable set and refining CTI by CTI (§3.6);
+   lemmas mined from the reachable set alone did not converge.
 7. If `bv_decide` times out on a correct obligation, raise `timeout`, `maxHeartbeats` and
    `maxRecDepth` (§3.3) before restructuring the proof.
