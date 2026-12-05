@@ -8,7 +8,6 @@ import Std.Tactic.BVDecide
 namespace Extend
 
 structure State where
-  mk ::
   «r_sext» : BitVec 8
   «r_zext» : BitVec 8
   «r_cat» : BitVec 8
@@ -18,40 +17,73 @@ structure State where
   «r_mid» : BitVec 2
 
 structure Input where
-  mk ::
   «sel» : BitVec 1
   «b» : BitVec 4
   «a» : BitVec 4
   «clk» : BitVec 1
 
 def Extend_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «r_sext» := 0#8
-    «r_zext» := 0#8
-    «r_cat» := 0#8
-    «r_swap» := 0#4
-    «r_ite» := 0#4
-    «r_rep» := 0#8
-    «r_mid» := 0#2
-  },
-  next := fun (s : State) (i : Input) => {
-    «r_sext» := (BitVec.append (BitVec.extractLsb 3 3 i.«a») (BitVec.append (BitVec.extractLsb 3 3 i.«a») (BitVec.append (BitVec.extractLsb 3 3 i.«a») (BitVec.append (BitVec.extractLsb 3 3 i.«a») i.«a»))))
-    «r_zext» := (BitVec.append 0#4 i.«a»)
-    «r_cat» := (BitVec.append i.«a» i.«b»)
-    «r_swap» := (BitVec.append (BitVec.extractLsb 1 0 i.«a») (BitVec.extractLsb 3 2 i.«a»))
-    «r_ite» := (if (i.«sel» == 1#1) then i.«a» else i.«b»)
-    «r_rep» := (BitVec.append (BitVec.extractLsb 1 0 i.«b») (BitVec.append (BitVec.extractLsb 1 0 i.«b») (BitVec.append (BitVec.extractLsb 1 0 i.«b») (BitVec.extractLsb 1 0 i.«b»))))
-    «r_mid» := (BitVec.extractLsb 2 1 i.«a»)
-  },
-  constraint := fun _ _ => true,
-  bad := fun (s : State) (i : Input) => (
-    false || ((1#1 &&& (~~~((BitVec.ofBool ((BitVec.extractLsb 3 0 s.«r_sext») == (BitVec.extractLsb 3 0 s.«r_zext»))) ||| (~~~(BitVec.ofBool ((BitVec.extractLsb 3 0 s.«r_sext») == (BitVec.extractLsb 7 4 s.«r_cat»))))))) == 1#1)
+  init := fun (o : State) (i : Input) => (
+    {
+      «r_sext» := 0#8
+      «r_zext» := 0#8
+      «r_cat» := 0#8
+      «r_swap» := 0#4
+      «r_ite» := 0#4
+      «r_rep» := 0#8
+      «r_mid» := 0#2
+    }
   ),
+  next := fun (s : State) (i : Input) => (
+    let t0 : BitVec 1 := (BitVec.extractLsb 3 3 i.«a»)
+    let t1 : BitVec 2 := (BitVec.extractLsb 1 0 i.«b»)
+    {
+      «r_sext» := (BitVec.append t0
+                     (BitVec.append t0
+                        (BitVec.append t0 (BitVec.append t0 i.«a» : BitVec 5) : BitVec 6)
+                        :
+                        BitVec
+                        7)
+                     :
+                     BitVec
+                     8)
+      «r_zext» := (BitVec.append 0#4 i.«a» : BitVec 8)
+      «r_cat» := (BitVec.append i.«a» i.«b» : BitVec 8)
+      «r_swap» := (BitVec.append
+                     (BitVec.extractLsb 1 0 i.«a»)
+                     (BitVec.extractLsb 3 2 i.«a»)
+                     :
+                     BitVec
+                     4)
+      «r_ite» := (if (i.«sel» == 1#1) then i.«a» else i.«b»)
+      «r_rep» := (BitVec.append t1
+                    (BitVec.append t1 (BitVec.append t1 t1 : BitVec 4) : BitVec 6)
+                    :
+                    BitVec
+                    8)
+      «r_mid» := (BitVec.extractLsb 2 1 i.«a»)
+    }
+  ),
+  constraint := fun (s : State) (i : Input) => (
+    true
+  ),
+  bad := fun (s : State) (i : Input) => (
+    let t0 : BitVec 4 := (BitVec.extractLsb 3 0 s.«r_sext»)
+    false
+      || ((1#1
+             &&& (~~~((BitVec.ofBool (t0 == (BitVec.extractLsb 3 0 s.«r_zext»)))
+                        ||| (~~~(BitVec.ofBool (t0 == (BitVec.extractLsb 7 4 s.«r_cat»)))))))
+            == 1#1)
+  )
 }
 
 theorem Extend_safe : Extend_sys.safe := by
   intro o inp n _
-  have inv : ∀ n, (fun s => BitVec.extractLsb 3 0 s.r_sext = BitVec.extractLsb 3 0 s.r_zext) (Extend_sys.run o inp n) := by
+  have inv : ∀ n,
+    (fun s => BitVec.extractLsb 3 0 s.r_sext = BitVec.extractLsb 3 0 s.r_zext)
+    (Extend_sys.run o inp n)
+    :=
+    by
     intro n; induction n with
     | zero => simp [TransSys.run, Extend_sys]
     | succ n ih =>
@@ -65,7 +97,8 @@ theorem Extend_safe : Extend_sys.safe := by
   cases s; cases i; simp only [Extend_sys] at *; bv_decide
 
 theorem Extend_trace_safe : trace_safe Extend_sys := by
-  apply Trace.safe_of_inv Extend_sys (fun s => BitVec.extractLsb 3 0 s.r_sext = BitVec.extractLsb 3 0 s.r_zext)
+  apply Trace.safe_of_inv Extend_sys
+    (fun s => BitVec.extractLsb 3 0 s.r_sext = BitVec.extractLsb 3 0 s.r_zext)
   · rintro s i ⟨o, rfl⟩ _; simp [Extend_sys]
   · rintro s s' i ih _ rfl; cases s; cases i; simp only [Extend_sys] at *; bv_decide
   · rintro s i h _; simp only [TransSys.Bad, Bool.not_eq_true]

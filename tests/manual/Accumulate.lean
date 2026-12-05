@@ -8,29 +8,33 @@ import Std.Tactic.BVDecide
 namespace Accumulate
 
 structure State where
-  mk ::
   «x» : BitVec 4
   «y» : BitVec 4
 
 structure Input where
-  mk ::
   «d» : BitVec 4
   «en» : BitVec 1
   «clk» : BitVec 1
 
 def Accumulate_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «x» := 0#4
-    «y» := 0#4
-  },
-  next := fun (s : State) (i : Input) => {
-    «x» := (if (i.«en» == 1#1) then (s.«x» + i.«d») else s.«x»)
-    «y» := (if (i.«en» == 1#1) then (s.«y» + i.«d») else s.«y»)
-  },
-  constraint := fun _ _ => true,
+  init := fun (o : State) (i : Input) => (
+    {
+      «x» := 0#4
+      «y» := 0#4
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    {
+      «x» := (if (i.«en» == 1#1) then (s.«x» + i.«d») else s.«x»)
+      «y» := (if (i.«en» == 1#1) then (s.«y» + i.«d») else s.«y»)
+    }
+  ),
+  constraint := fun (s : State) (i : Input) => (
+    true
+  ),
   bad := fun (s : State) (i : Input) => (
     false || ((1#1 &&& (~~~(BitVec.ofBool (s.«x» == s.«y»)))) == 1#1)
-  ),
+  )
 }
 
 theorem Accumulate_safe : Accumulate_sys.safe := by

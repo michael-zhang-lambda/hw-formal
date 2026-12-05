@@ -8,14 +8,12 @@ import Std.Tactic.BVDecide
 namespace Memory
 
 structure State where
-  mk ::
   «valid» : BitVec 1
   «mem» : BVArray 2 4
   «last_addr» : BitVec 2
   «last_data» : BitVec 4
 
 structure Input where
-  mk ::
   «wd» : BitVec 4
   «wa» : BitVec 2
   «we» : BitVec 1
@@ -24,27 +22,31 @@ structure Input where
   «_input_1» : BitVec 4
 
 def Memory_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «valid» := 0#1
-    «mem» := o.«mem»
-    «last_addr» := 0#2
-    «last_data» := 0#4
-  },
-  next := fun (s : State) (i : Input) => {
-    «valid» := (if (i.«we» == 1#1) then 1#1 else s.«valid»)
-    «mem» := (if ((~~~(BitVec.ofBool ((if (i.«we» == 1#1) then 15#4 else 0#4) == 0#4))) == 1#1)
-                then (BVArray.write s.«mem»
-                        (if (i.«we» == 1#1) then i.«wa» else i.«_input_0»)
-                        (((if (i.«we» == 1#1) then i.«wd» else i.«_input_1»)
-                            &&& (if (i.«we» == 1#1) then 15#4 else 0#4))
-                           ||| ((BVArray.read s.«mem»
-                                   (if (i.«we» == 1#1) then i.«wa» else i.«_input_0»))
-                                  &&& (~~~(if (i.«we» == 1#1) then 15#4 else 0#4)))))
-                else s.«mem»)
-    «last_addr» := (if (i.«we» == 1#1) then i.«wa» else s.«last_addr»)
-    «last_data» := (if (i.«we» == 1#1) then i.«wd» else s.«last_data»)
-  },
-  constraint := fun _ _ => true,
+  init := fun (o : State) (i : Input) => (
+    {
+      «valid» := 0#1
+      «mem» := o.«mem»
+      «last_addr» := 0#2
+      «last_data» := 0#4
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    let t0 : BitVec 4 := (if (i.«we» == 1#1) then 15#4 else 0#4)
+    let t1 : BitVec 2 := (if (i.«we» == 1#1) then i.«wa» else i.«_input_0»)
+    {
+      «valid» := (if (i.«we» == 1#1) then 1#1 else s.«valid»)
+      «mem» := (if ((~~~(BitVec.ofBool (t0 == 0#4))) == 1#1)
+                  then (BVArray.write s.«mem» t1
+                          (((if (i.«we» == 1#1) then i.«wd» else i.«_input_1») &&& t0)
+                             ||| ((BVArray.read s.«mem» t1) &&& (~~~t0))))
+                  else s.«mem»)
+      «last_addr» := (if (i.«we» == 1#1) then i.«wa» else s.«last_addr»)
+      «last_data» := (if (i.«we» == 1#1) then i.«wd» else s.«last_data»)
+    }
+  ),
+  constraint := fun (s : State) (i : Input) => (
+    true
+  ),
   bad := fun (s : State) (i : Input) => (
     false
       || ((1#1
@@ -52,12 +54,16 @@ def Memory_sys : TransSys State Input State := {
                         ||| (BitVec.ofBool
                                ((BVArray.read s.«mem» s.«last_addr») == s.«last_data»)))))
             == 1#1)
-  ),
+  )
 }
 
 theorem Memory_safe : Memory_sys.safe := by
   intro o inp n _
-  have inv : ∀ n, (fun s => s.valid = 1#1 → BVArray.read s.mem s.last_addr = s.last_data) (Memory_sys.run o inp n) := by
+  have inv : ∀ n,
+    (fun s => s.valid = 1#1 → BVArray.read s.mem s.last_addr = s.last_data)
+    (Memory_sys.run o inp n)
+    :=
+    by
     intro n; induction n with
     | zero => simp [TransSys.run, Memory_sys]
     | succ n ih =>
@@ -75,7 +81,8 @@ theorem Memory_safe : Memory_sys.safe := by
   · revert hv; generalize s.valid = v; bv_decide
 
 theorem Memory_trace_safe : trace_safe Memory_sys := by
-  apply Trace.safe_of_inv Memory_sys (fun s => s.valid = 1#1 → BVArray.read s.mem s.last_addr = s.last_data)
+  apply Trace.safe_of_inv Memory_sys
+    (fun s => s.valid = 1#1 → BVArray.read s.mem s.last_addr = s.last_data)
   · rintro s i ⟨o, rfl⟩ _; simp [Memory_sys]
   · rintro s s' i ih _ rfl
     by_cases hwe : i.we = 1#1

@@ -8,27 +8,31 @@ import Std.Tactic.BVDecide
 namespace Swap
 
 structure State where
-  mk ::
   «a» : BitVec 1
   «b» : BitVec 1
 
 structure Input where
-  mk ::
   «clk» : BitVec 1
 
 def Swap_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «a» := 0#1
-    «b» := 1#1
-  },
-  next := fun (s : State) (i : Input) => {
-    «a» := s.«b»
-    «b» := s.«a»
-  },
-  constraint := fun _ _ => true,
+  init := fun (o : State) (i : Input) => (
+    {
+      «a» := 0#1
+      «b» := 1#1
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    {
+      «a» := s.«b»
+      «b» := s.«a»
+    }
+  ),
+  constraint := fun (s : State) (i : Input) => (
+    true
+  ),
   bad := fun (s : State) (i : Input) => (
     false || ((1#1 &&& (~~~(~~~(BitVec.ofBool (s.«a» == s.«b»))))) == 1#1)
-  ),
+  )
 }
 
 theorem Swap_safe : Swap_sys.safe := by

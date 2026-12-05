@@ -8,27 +8,35 @@ import Std.Tactic.BVDecide
 namespace Delay
 
 structure State where
-  mk ::
   «reg0» : BitVec 1
   «reg1» : BitVec 1
 
 structure Input where
-  mk ::
   «clk» : BitVec 1
 
 def Delay_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «reg0» := 0#1
-    «reg1» := 0#1
-  },
-  next := fun (s : State) (i : Input) => {
-    «reg0» := 1#1
-    «reg1» := s.«reg0»
-  },
-  constraint := fun _ _ => true,
-  bad := fun (s : State) (i : Input) => (
-    false || ((1#1 &&& (~~~(~~~((BitVec.ofBool (s.«reg0» == 0#1)) &&& (BitVec.ofBool (s.«reg1» == 1#1)))))) == 1#1)
+  init := fun (o : State) (i : Input) => (
+    {
+      «reg0» := 0#1
+      «reg1» := 0#1
+    }
   ),
+  next := fun (s : State) (i : Input) => (
+    {
+      «reg0» := 1#1
+      «reg1» := s.«reg0»
+    }
+  ),
+  constraint := fun (s : State) (i : Input) => (
+    true
+  ),
+  bad := fun (s : State) (i : Input) => (
+    false
+      || ((1#1
+             &&& (~~~(~~~((BitVec.ofBool (s.«reg0» == 0#1))
+                            &&& (BitVec.ofBool (s.«reg1» == 1#1))))))
+            == 1#1)
+  )
 }
 
 theorem Delay_safe : Delay_sys.safe := by

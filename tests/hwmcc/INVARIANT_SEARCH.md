@@ -1,6 +1,7 @@
 # Finding inductive invariants with Houdini
 
-This explains how the invariants for `cal28`, `cal49` and `cal76` were found.
+This explains how the invariants for `cal28`, `cal49`, `cal76` and `a16_p89`
+were found.
 These designs are too large to work out an invariant by hand. The other safe
 benchmarks were done by hand: we read the model, guessed an invariant, and let
 `bv_decide` check it.
@@ -77,6 +78,17 @@ and `extractLsb`/`zeroExtend` arguments, and they are needed for
 - `z_k`: the initial value of field `k` (from `init`, over `o_*`/`i_*`)
 - `constraint` and `bad` as Bool terms over `s_*`/`i_*`
 
+The parser also handles two newer translator forms:
+
+- **Type annotations** such as `(BitVec.append a b : BitVec 17)`. The annotation
+  is skipped, because the width is already tracked.
+- **Chunked structures.** When `State` or `Input` would have more than 256
+  fields, the translator splits it into `State.«$Chunk0»`, `State.«$Chunk1»`,
+  … and adds `@[reducible]` accessor defs. The parser flattens the chunks into
+  one field list in declaration order, so `k` keeps counting across chunks.
+  It also skips the `«$cK» := {` lines that open each chunk in `init`/`next`.
+  Expressions still use the flat accessor names (`s.«_state_64»`).
+
 Arrays (`BVArray`) are not supported. None of the designs searched use them.
 
 ### 2. `houdini.py`: the search
@@ -86,8 +98,10 @@ for the current state and `n_k` for the next state.
 
 **Default candidate templates:**
 
-- `S(a) = 0` for every state `a`
-- `S(a) = S(b)` for every pair of states with the same width
+- `S(a) = 0` for every state `a`, and also `S(a) = 1` if `a` is 1 bit wide
+- `S(a) = S(b)` for every pair of states with the same width (`PAIRS=0` turns
+  these off; that matters for large designs, where the number of pairs grows
+  quadratically)
 - with `GUARD=g`, also `S(g) = 1 → S(a) = S(b)` for every pair of states with
   the same width
 
@@ -182,6 +196,29 @@ _state_2 = 1 → _state_30 = _state_34
 Each invariant was then checked by Lean. Each cal file takes about 10 s with
 `bv_decide` and needs `set_option maxRecDepth 100000`.
 
+**a16_p89** (361 state fields, split into two chunks; 267 registers start
+uninitialized). The bad state is `¬_state_346 ∧ ¬_state_356`. With 361
+registers, all-pairs equalities would mean tens of thousands of candidates, so
+the run used `PAIRS=0`, keeping only the per-register constant candidates (714).
+94 held initially, 9 were inductive, and those 9 imply safety. `MINIMIZE=1`
+shrank them to:
+
+```
+_state_64 = 0 ∧ _state_356 = 1
+```
+
+This works because `_state_356' = ¬_state_64`, and `_state_64` is never set.
+The search took under 1 s.
+
+The Lean proof for a16 differs from the standard template in one place. In the
+template, `cases s` turns every field into a variable. Here that leaves
+projections out of chunk literals (`{ «$c0» := …, … }.«$c0»._state_64`), and
+`bv_decide` treats those as opaque atoms and reports a spurious
+counterexample. The fix is to keep `s` abstract (no `cases`) and add the
+invariant's accessors to the `simp` set
+(`simp only [a16_p89_sys, Inv, TransSys.Constraint, State.«_state_64», State.«_state_356»]`).
+That makes projections out of the next-state literal reduce.
+
 ## Limitations
 
 - **Fixed templates.** Houdini can only find invariants that are conjunctions
@@ -198,8 +235,9 @@ Each invariant was then checked by Lean. Each cal file takes about 10 s with
   changes, the parser has to change too.
 - **Possible translation mismatch.** If `lean2smt.py` got some operator's
   meaning wrong, the search could return an invariant that Lean then rejects.
-  It can't produce a wrong proof. In practice every invariant it found
-  type-checked on the first try.
+  It can't produce a wrong proof. In practice Lean accepted every invariant it
+  found. (For a16 the proof script had to change, as described above, but the
+  invariant didn't.)
 
 ## Reproducing
 
@@ -208,6 +246,7 @@ The scripts are currently in the session scratchpad, not in the repo:
 ```sh
 # model: a generated (unproved) btor2lean file
 GUARD=2 python3 houdini.py model.lean [extra_candidates.smt] > out.inv
+PAIRS=0 python3 houdini.py model.lean > out.inv                     # constants only (large designs)
 MINIMIZE=1 GUARD=2 python3 houdini.py model.lean extra.smt > out   # adds ---MIN--- section
 python3 inv2lean.py model.lean out.inv                              # prints the Lean `Inv` body
 ```

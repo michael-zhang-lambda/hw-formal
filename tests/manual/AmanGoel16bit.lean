@@ -8,27 +8,32 @@ import Std.Tactic.BVDecide
 namespace aman_goel_16bit
 
 structure State where
-  mk ::
   «u» : BitVec 16
   «v» : BitVec 16
 
 structure Input where
-  mk ::
   «clk» : BitVec 1
 
 def aman_goel_16bit_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «u» := 1#16
-    «v» := 1#16
-  },
-  next := fun (s : State) (i : Input) => {
-    «u» := (if ((BitVec.ofBool (BitVec.ult s.«u» s.«v»)) == 1#1) then (s.«u» + s.«v») else (s.«v» + 1#16))
-    «v» := (s.«v» + 1#16)
-  },
-  constraint := fun _ _ => true,
+  init := fun (o : State) (i : Input) => (
+    {
+      «u» := 1#16
+      «v» := 1#16
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    let t0 : BitVec 16 := (s.«v» + 1#16)
+    {
+      «u» := (if ((BitVec.ofBool (BitVec.ult s.«u» s.«v»)) == 1#1) then (s.«u» + s.«v») else t0)
+      «v» := t0
+    }
+  ),
+  constraint := fun (s : State) (i : Input) => (
+    true
+  ),
   bad := fun (s : State) (i : Input) => (
     false || ((1#1 &&& (~~~(~~~(BitVec.ofBool ((s.«u» + s.«v») == 1#16))))) == 1#1)
-  ),
+  )
 }
 
 theorem aman_goel_16bit_safe : aman_goel_16bit_sys.safe := by

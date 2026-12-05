@@ -8,27 +8,31 @@ import Std.Tactic.BVDecide
 namespace ImpliesSmod
 
 structure State where
-  mk ::
   «m» : BitVec 4
 
 structure Input where
-  mk ::
   «a» : BitVec 4
   «b» : BitVec 4
 
 def ImpliesSmod_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «m» := o.«m»
-  },
-  next := fun (s : State) (i : Input) => {
-    «m» := (BitVec.smod i.«a» i.«b»)
-  },
-  constraint := fun _ _ => true,
+  init := fun (o : State) (i : Input) => (
+    {
+      «m» := o.«m»
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    {
+      «m» := (BitVec.smod i.«a» i.«b»)
+    }
+  ),
+  constraint := fun (s : State) (i : Input) => (
+    true
+  ),
   bad := fun (s : State) (i : Input) => (
     false
       || ((~~~(~~~((BitVec.ofBool (i.«a» == i.«b»))) ||| (BitVec.ofBool (BitVec.ule i.«b» i.«a»))))
             == 1#1)
-  ),
+  )
 }
 
 theorem ImpliesSmod_safe : ImpliesSmod_sys.safe := by

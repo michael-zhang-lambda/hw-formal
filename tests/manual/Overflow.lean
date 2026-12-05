@@ -7,24 +7,28 @@ import HwFormal.BVArray
 namespace Overflow
 
 structure State where
-  mk ::
   «count» : BitVec 2
 
 structure Input where
-  mk ::
   «clk» : BitVec 1
 
 def Overflow_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «count» := 2#2
-  },
-  next := fun (s : State) (i : Input) => {
-    «count» := (s.«count» + 1#2)
-  },
-  constraint := fun _ _ => true,
+  init := fun (o : State) (i : Input) => (
+    {
+      «count» := 2#2
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    {
+      «count» := (s.«count» + 1#2)
+    }
+  ),
+  constraint := fun (s : State) (i : Input) => (
+    true
+  ),
   bad := fun (s : State) (i : Input) => (
     false || ((1#1 &&& (~~~(~~~(BitVec.ofBool (s.«count» == 0#2))))) == 1#1)
-  ),
+  )
 }
 
 theorem Overflow_unsafe : ¬ Overflow_sys.safe := by

@@ -8,11 +8,9 @@ import Std.Tactic.BVDecide
 namespace MemoryInit
 
 structure State where
-  mk ::
   «mem» : BVArray 2 4
 
 structure Input where
-  mk ::
   «ra» : BitVec 2
   «wd» : BitVec 4
   «wa» : BitVec 2
@@ -22,30 +20,38 @@ structure Input where
   «_input_1» : BitVec 4
 
 def MemoryInit_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «mem» := (BVArray.const (iw := 2) 0#4)
-  },
-  next := fun (s : State) (i : Input) => {
-    «mem» := (if ((~~~(BitVec.ofBool ((if (i.«we» == 1#1) then 15#4 else 0#4) == 0#4))) == 1#1)
-                then (BVArray.write s.«mem»
-                        (if (i.«we» == 1#1) then i.«wa» else i.«_input_0»)
-                        (((if (i.«we» == 1#1) then (i.«wd» &&& 7#4) else i.«_input_1»)
-                            &&& (if (i.«we» == 1#1) then 15#4 else 0#4))
-                           ||| ((BVArray.read s.«mem»
-                                   (if (i.«we» == 1#1) then i.«wa» else i.«_input_0»))
-                                  &&& (~~~(if (i.«we» == 1#1) then 15#4 else 0#4)))))
-                else s.«mem»)
-  },
-  constraint := fun _ _ => true,
+  init := fun (o : State) (i : Input) => (
+    {
+      «mem» := (BVArray.const (iw := 2) 0#4)
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    let t0 : BitVec 4 := (if (i.«we» == 1#1) then 15#4 else 0#4)
+    let t1 : BitVec 2 := (if (i.«we» == 1#1) then i.«wa» else i.«_input_0»)
+    {
+      «mem» := (if ((~~~(BitVec.ofBool (t0 == 0#4))) == 1#1)
+                  then (BVArray.write s.«mem» t1
+                          (((if (i.«we» == 1#1) then (i.«wd» &&& 7#4) else i.«_input_1») &&& t0)
+                             ||| ((BVArray.read s.«mem» t1) &&& (~~~t0))))
+                  else s.«mem»)
+    }
+  ),
+  constraint := fun (s : State) (i : Input) => (
+    true
+  ),
   bad := fun (s : State) (i : Input) => (
     false
       || ((1#1 &&& (~~~(~~~(BitVec.ofBool (BitVec.ult 7#4 (BVArray.read s.«mem» i.«ra»)))))) == 1#1)
-  ),
+  )
 }
 
 theorem MemoryInit_safe : MemoryInit_sys.safe := by
   intro o inp n _
-  have inv : ∀ n, (fun s => ∀ k, BitVec.ult 7#4 (BVArray.read s.mem k) = false) (MemoryInit_sys.run o inp n) := by
+  have inv : ∀ n,
+    (fun s => ∀ k, BitVec.ult 7#4 (BVArray.read s.mem k) = false)
+    (MemoryInit_sys.run o inp n)
+    :=
+    by
     intro n; induction n with
     | zero => simp [TransSys.run, MemoryInit_sys]
     | succ n ih =>
@@ -64,7 +70,8 @@ theorem MemoryInit_safe : MemoryInit_sys.safe := by
   simp [MemoryInit_sys, h i.ra]
 
 theorem MemoryInit_trace_safe : trace_safe MemoryInit_sys := by
-  apply Trace.safe_of_inv MemoryInit_sys (fun s => ∀ k, BitVec.ult 7#4 (BVArray.read s.mem k) = false)
+  apply Trace.safe_of_inv MemoryInit_sys
+    (fun s => ∀ k, BitVec.ult 7#4 (BVArray.read s.mem k) = false)
   · rintro s i ⟨o, rfl⟩ _; simp [MemoryInit_sys]
   · rintro s s' i ih _ rfl
     intro k

@@ -7,27 +7,32 @@ import HwFormal.BVArray
 namespace Constraint
 
 structure State where
-  mk ::
   «x» : BitVec 4
 
 structure Input where
-  mk ::
   «a» : BitVec 4
   «clk» : BitVec 1
 
 def Constraint_sys : TransSys State Input State := {
-  init := fun (o : State) (i : Input) => {
-    «x» := 0#4
-  },
-  next := fun (s : State) (i : Input) => {
-    «x» := (s.«x» + i.«a»)
-  },
+  init := fun (o : State) (i : Input) => (
+    {
+      «x» := 0#4
+    }
+  ),
+  next := fun (s : State) (i : Input) => (
+    {
+      «x» := (s.«x» + i.«a»)
+    }
+  ),
   constraint := fun (s : State) (i : Input) => (
-    true && (((BitVec.ofBool (BitVec.ult i.«a» 3#4)) ||| (~~~1#1)) == 1#1) && (((BitVec.ofBool (BitVec.ule s.«x» (s.«x» + i.«a»))) ||| (~~~1#1)) == 1#1)
+    let t0 : BitVec 1 := (~~~1#1)
+    true
+      && (((BitVec.ofBool (BitVec.ult i.«a» 3#4)) ||| t0) == 1#1)
+      && (((BitVec.ofBool (BitVec.ule s.«x» (s.«x» + i.«a»))) ||| t0) == 1#1)
   ),
   bad := fun (s : State) (i : Input) => (
     false || ((1#1 &&& (~~~(~~~(BitVec.ofBool (s.«x» == 15#4))))) == 1#1)
-  ),
+  )
 }
 
 /-- Counterexample inputs: add 2 seven times (x = 14), then add 1 (x = 15), then hold. -/
