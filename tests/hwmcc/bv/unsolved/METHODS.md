@@ -403,6 +403,80 @@ uninitialized registers make `A.r = B.r` false at the start.
 `miter/run.sh NAME` runs steps 1–5. It reproduces all three invariants, in about 1 / 0.5 / 6 minutes
 (`example_10` / `_82` / `_95`).
 
+### 3.9 A processor core from its public RTL: clk2fflogic models and visible values (`cv32e40x_p530`)
+
+**Used for:** `yosyshq_appnote_123_cv32e40x_p530`. The property is the sequencer assertion
+`a_max_seq_len_pop`: `valid_i && seq_instr == POP |-> instr_cnt_q < 14`. A Zcmp `cm.pop` emits
+up to 12 s-register loads, `ra` and the stack-pointer update, so the counter stops at 13.
+
+1. **Read the encoding.** The BTOR2 is a yosys `clk2fflogic` model with almost no names:
+   - The clock (`IN7`) and `rst_n` (`IN21`) are inputs, fixed by constraints to
+     `formal_setup_inst.clk` (toggles every step) and to "reset counter = 0".
+   - Every register is a pair: Q (uninitialized) and D (last step's sampled input). Its value
+     in a step is `rst ? (past_rst ? 0 : (edge ? D : Q)) : 0`, which is exactly Q's next-state
+     term. That term is the register's **visible value** `V(Q)`. The core runs on a gated clock
+     (sleep unit latch); the testbench monitors run on the ungated one.
+   - Other constraints are the testbench's bus assumptions (`rvalid` only when its OBI counter
+     is nonzero, address/payload stability, tie-offs). They are registered, so an illegal input
+     only shows up in the next state.
+   `cv/bt.py` and `cv/vp.py` print BTOR2 nodes, with visible values substituted as `V<id>`.
+2. **Get the roles from the RTL.** The sources (sequencer, SVA file, alignment buffer,
+   prefetcher, OBI interface, MPU, sleep unit, controller FSM) are public on GitHub. Each role
+   was matched to a register by its next-state logic:
+   - sequencer: state `108866`, counter `401536`;
+   - alignment buffer: `valid_q` `107504`, `rptr` `107492`, `wptr` `493956`, `resp_q`
+     `107480`, `addr_q` `15957`, `instr_cnt` `16433`, `pop_q` `16440`, `aligned_q`/`complete_q`
+     `493787`/`493906`, `n_flush` `108097`, `outstanding` `16415`, pointer flags,
+     `ptr_fetch_accepted` `16423`;
+   - prefetcher state `16119`, OBI REGISTERED `16532`, MPU state `16514`;
+   - testbench OBI counter `859869`, controller FSM `13732`;
+   - sleep unit: `core_busy_q` `107359`, `fetch_enable_q` `16094`.
+   `cv/rtlchk.py` checks the RTL-level argument on simulated runs before any SMT.
+3. **Simulate under the assumptions** (`cv/sim.py` compiles the BTOR2 to Python;
+   `cv/gen_in.py` and `gen3.py` generate inputs). Random inputs break the assumptions within a
+   few cycles. What works:
+   - hold inputs over a whole clock period;
+   - look ahead two steps;
+   - resample only the inputs in a failing assumption's cone (as a group: previous value, zero
+     or random);
+   - force the tie-offs to 0;
+   - bias instruction words toward push/pop/move encodings.
+   Simulation only screens candidates (`cv/simchk.py`).
+4. **Invariant shape.** `Inv s := constraint(s, qi s) → Core s`, where `qi s` is the input with
+   clk/rst taken from the state and every other input 0, and `Core` is stated over
+   `Vs s := sys.next s (qi s)`. `cv/cvm.py` builds the matching SMT query: a second copy of the
+   design for the post-state, with fresh inputs `j_k`, so that `V` can be evaluated in both
+   states.
+5. **Candidates** (`cv/gen.py`) and the CTIs that shaped them (`cv/cti.py`, `cti2.py`):
+   - *Sequencer:* IDLE ⇒ `cnt = 0`. In any other state, the word at `rptr` is valid, has no
+     pointer flag, and decodes to the matching instruction class. PUSH/POP ⇒
+     `1 ≤ cnt < regs(rlist)`; RA ⇒ `regs`; SP ⇒ `regs+1`; A0 ⇒ `regs+2`;
+     RET ⇒ `regs+2`/`regs+3`; DMOVE ⇒ `1`.
+   - *Bus bookkeeping:* MPU idle (no PMA regions); `outstanding = TB + REG`; `TB ≤ 2`;
+     `n_flush ≤ outstanding`; `words + live ≤ 3`, where live is `outstanding − n_flush`.
+   - *FIFO shape:* the valid bits are the circular range from `rptr`, and `wptr` follows it.
+   - *Exact parse:* walk the stored halfwords from `addr_q[1]` (compressed = 1 halfword, else 2).
+     `instr_cnt − pop_q` equals the number of complete instructions, and `aligned_q`/
+     `complete_q` say how the parse ends. Plain "words ≤ instructions + 1" was not inductive.
+   - *Fetch rule:* `count + 2·live ≤ 4`, since a fetch is issued only with 0 instructions, or
+     1 with nothing outstanding.
+   - CTI fixes:
+     - the testbench counter can wrap (`TB ≤ 2`);
+     - the testbench counter keeps counting while the core is clock-gated. Fixed with: not busy
+       ⇒ nothing outstanding; not busy ∧ fetch enabled ⇒ SLEEP (`instr_req = 0`); fetch
+       disabled ⇒ RESET;
+     - RESET ⇒ buffer empty (the boot `pc_set` comes without `kill_if`);
+     - prefetcher BRANCH_WAIT ⇒ buffer killed and every outstanding response flushed;
+     - `n_flush ≠ 0` ⇒ buffer empty;
+     - a pointer fetch makes `instr_cnt` meaningless, so the parse facts are guarded by
+       `!ptr_fetch_accepted`. Pointer flag ⇒ accepted ∨ (BRANCH_WAIT ∧ pointer access pending);
+       pointer mode ⇒ `words + live ≤ 1`.
+   - Finally, `bad` only needs the assertion's registered violation flag `V(3229) = 0`.
+6. **Result.** Houdini (`cv/hou.py`) keeps all 104 candidates, and they exclude `bad`. Greedy
+   minimization (`cv/minimize.py`) leaves 93. `cv/tolean.py` writes `rstOf`, `qi`, `Vs`, `Core`,
+   `Inv` and the three lemmas (`simp only [..., Inv, Core, Vs, qi, rstOf]; bv_decide`). The file
+   checks in about 5.5 minutes. `cv/run.sh` reruns steps 4–6.
+
 ## 4. Tools
 
 **Status:**
@@ -429,7 +503,7 @@ relative to `tools/`.
 
 | Tool | Status | Purpose |
 |---|---|---|
-| `tools/lean2smt.py` | Existing | Parses the generated Lean model into SMT-LIB terms: `s_k`, `n_k`, `i_k`, `bad`, `constraint`. Every SMT-based tool builds on it. |
+| `tools/lean2smt.py` | **Modified** | Parses the generated Lean model into SMT-LIB terms: `s_k`, `n_k`, `i_k`, `bad`, `constraint`. Every SMT-based tool builds on it. Now also reads the hex literals (`0x…#w`) that the translator emits for constants wider than 128 bits. |
 | `tools/houdini.py` | Existing | Houdini over `S(k)` templates. Options: `PAIRS`, `GUARD`, `MINIMIZE`, plus an extra candidate file. Uses bitwuzla. It crashes with `(and true)` when every candidate is eliminated; that means no invariant was found. |
 | `tools/inv2lean.py` | Existing | SMT candidates → Lean (equalities and implications only). |
 | `tools/smt2lean.py` | New | SMT candidates → Lean `Inv`, also handling `extract`, `bvsle/bvule/bvslt/bvult`, `and` and `=>`. Reads the `---MIN---` section. |
@@ -441,6 +515,7 @@ relative to `tools/`.
 | `tools/xa/hou.py`, `ctiat.py`, `cti.py` | New | Houdini with quiet-input helper copies `Q(N)`; CTI at drop time, printed per buffer entry (`xepic_a12`). |
 | `tools/xa/sim.py`, `simchk.py` | New | Python simulator over the SMT model; drops candidates violated on random reachable states. |
 | `tools/xa/gen.py`, `minimize.py`, `tolean.py` | New | `xepic_a12` candidates, unsat-core minimization, Lean `Inv` with `qi`/`Nq`. |
+| `tools/cv/*` (`bt.py`, `vp.py`, `sim.py`, `gen_in.py`, `gen3.py`, `sev.py`, `simchk.py`, `rtlchk.py`, `cvm.py`, `gen.py`, `hou.py`, `cti.py`, `cti2.py`, `badcti.py`, `minimize.py`, `tolean.py`, `run.sh`) | New | `cv32e40x_p530`: BTOR2 printer with visible values, constrained random simulation, Houdini over visible values with a post-state copy, CTI printers, Lean proof writer (§3.9). |
 | `tools/smt2lean2.py` | New | SMT → Lean with width inference (`concat`, `bvadd`, `zero_extend`, `not`, `#b` literals). |
 | `tools/aig/btor2v.py` | New (not used for proofs) | BTOR2 → Verilog → (yosys) AIGER. It was written to try ABC `pdr` on `a16_p75`, which was then **dropped on purpose**: invariants for unsolved benchmarks must come from understanding the design. |
 | `tools/dsp/gen.py` | New | Generates the `fastfir` candidates from the PHASE_TWO assertion (§3.5). |
@@ -517,7 +592,10 @@ relative to `tools/`.
    counterexample for free. If safe, get the model's source and write its safety argument
    per message slot, testing candidates on the reachable set and refining CTI by CTI (§3.6);
    lemmas mined from the reachable set alone did not converge.
-7. **Miter of two copies of one design:** compare the copies structurally, then give each
+7. **Processor core with SVA properties (yosys clk2fflogic, e.g. cv32e40x):** get the RTL and the
+   SVA file, map roles to registers via next-state logic, state facts over visible values, and
+   screen them with constrained random simulation (§3.9).
+8. **Miter of two copies of one design:** compare the copies structurally, then give each
    register an FSM-state threshold after which A and B agree (§3.8).
-8. If `bv_decide` times out on a correct obligation, raise `timeout`, `maxHeartbeats` and
+9. If `bv_decide` times out on a correct obligation, raise `timeout`, `maxHeartbeats` and
    `maxRecDepth` (§3.3) before restructuring the proof.

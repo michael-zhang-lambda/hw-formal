@@ -10,7 +10,7 @@ Variables are named <prefix>_<k> where k is the field index.
 """
 import re
 
-TOK = re.compile(r"\s*(«[^»]*»|\(|\)|\d+#\d+|\d+|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*|\.|~~~|&&&|\|\|\||\^\^\^|<<<|==|\|\||&&|:=|:|\+|-|\*)")
+TOK = re.compile(r"\s*(«[^»]*»|\(|\)|0x[0-9a-fA-F]+#\d+|\d+#\d+|\d+|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*|\.|~~~|&&&|\|\|\||\^\^\^|<<<|==|\|\||&&|:=|:|\+|-|\*)")
 
 
 def tokenize(s):
@@ -48,9 +48,9 @@ class Parser:
         tok = self.peek()
         if tok == "(":
             return self.paren()
-        if re.fullmatch(r"\d+#\d+", tok):
+        if re.fullmatch(r"(0x[0-9a-fA-F]+|\d+)#\d+", tok):
             self.eat()
-            v, w = map(int, tok.split("#"))
+            v, w = tok.split("#"); v, w = int(v, 0), int(w)
             return ("bv", w, f"(_ bv{v % (1 << w)} {w})")
         if tok in ("true", "false"):
             self.eat()

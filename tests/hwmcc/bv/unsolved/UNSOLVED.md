@@ -15,8 +15,8 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 | Status | Count | Files |
 |---|---|---|
-| Proved | 14 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl`, `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter` |
-| Unsolved | 25 | the rest of this page |
+| Proved | 15 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl`, `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter`, `yosyshq_appnote_123_cv32e40x_p530` |
+| Unsolved | 24 | the rest of this page |
 
 ## Prior results for the proved benchmarks
 
@@ -30,6 +30,7 @@ records, checked against the HWMCC'19, '20, '24 and '25 result tables:
 | `rast_p17` | none | HWMCC'20: every solver timed out or returned unknown |
 | `rast_p20`, `fifo_p0`, `a16_p75` | none | not in the '19/'20/'24 tables; HWMCC'25 timeouts only |
 | `xepic_a12` | none known | HWMCC'25 timeouts; earlier tables not checked |
+| `yosyshq_appnote_123_cv32e40x_p530` | none known | HWMCC'25 timeouts; earlier tables not checked |
 | `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter` | none | only in the HWMCC'25 tables, where every configuration returned none or unknown |
 | `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll` | true (expected) | sv-benchmarks `.yml` labels (below); individual SV-COMP tool results not checked |
 
@@ -177,6 +178,24 @@ These come from the `.yml` task files in sv-benchmarks
     the candidates go through Houdini (`hou.py`); a candidate drops only for the reasons above.
   - 224 / 169 / 241 conjuncts. Lean checks `example_10` in about 100 s. See METHODS.md §3.8 and
     `tools/miter/`.
+- **A core's own RTL, read from the source, for an SVA property (`yosyshq_appnote_123_cv32e40x_p530`):**
+  the property is the cv32e40x sequencer assertion `a_max_seq_len_pop`
+  (`valid_i && seq_instr == POP |-> instr_cnt_q < 14`). The BTOR2 is a yosys `clk2fflogic`
+  model (clock and reset are inputs fixed by constraints; each register is a Q/D pair) with no
+  register names, so roles came from the public RTL (sequencer, alignment buffer, prefetcher,
+  OBI interface, MPU, sleep unit, controller) matched against the next-state logic.
+  - Facts are stated over each register's *visible* value, i.e. its next-state term with
+    clk/rst taken from the state (`Vs s := sys.next s (qi s)` in Lean), and the invariant is
+    `constraint(s, qi s) → Core s`, because the testbench's bus assumptions are registered.
+  - The counter argument: IDLE ⇒ `cnt = 0`; PUSH/POP ⇒ `1 ≤ cnt < regs(rlist)`; RA ⇒ `regs`;
+    SP ⇒ `regs+1`; A0/RET ⇒ `regs+2`/`regs+3`, with `regs ≤ 12`, all relative to the
+    instruction stored at `resp_q[rptr]` (which the buffer keeps while a sequence runs).
+  - Keeping that word in place needs the buffer bookkeeping: FIFO shape, an exact parse of the
+    stored halfwords (instruction count and `aligned_q`/`complete_q`), `count + 2·live ≤ 4`,
+    `words + live ≤ 3`, `outstanding = OBI-granted + held request`, flush/kill and pointer-fetch
+    modes, and sleep-unit facts (a gated core has nothing outstanding and is in SLEEP).
+  - 104 candidates after about ten CTI-driven fixes, all inductive; 93 after minimizing; Lean checks the file in
+    about 5.5 minutes. See METHODS.md §3.9 and `tools/cv/`.
 - **The `valid`/`reset0` encoding:** SV-COMP models translated by CPAchecker use this
   encoding. The invariant shape is
   `(reset0 = 0 ∧ valid = 0) ∨ (reset0 = 1 ∧ (valid = 1 → disjunction over pc))`.
@@ -307,10 +326,10 @@ These come from the `.yml` task files in sv-benchmarks
   - Split `inv_step` per conjunct, unfolding only the next-state fields each conjunct
     mentions.
 
-### `yosyshq_appnote_123_cv32e40x_p228`, `_p88`, `_p530` (2024/yosyshq): ~640–710 states
+### `yosyshq_appnote_123_cv32e40x_p228`, `_p88` (2024/yosyshq): ~640–710 states
 
 - **Size:** the Lean files for p228 and p88 are about 22 MB each, the largest in the set
-  (the BTOR2 is about 620k lines); p530 is 0.4 MB.
+  (the BTOR2 is about 620k lines). Their sibling p530 (0.4 MB) is proved; see above.
 - **Design:** the CV32E40X RISC-V core with SVA properties from YosysHQ appnote 123. These
   files also needed the hex-literal translator fix.
 - **Why it's hard:** at 22 MB, just elaborating the file in Lean is a challenge. Expect very
@@ -320,7 +339,10 @@ These come from the `.yml` task files in sv-benchmarks
   - First make sure the file elaborates (it may need `maxHeartbeats 0` and more stack). The
     translator could emit shared subterms as top-level `def`s instead of one giant `let`
     chain.
-  - Then try the property-local cone of influence: p530 is much smaller, so start there.
+  - Then reuse the p530 approach (`tools/cv/`): the same core and clk2fflogic encoding, so
+    `bt.py`/`vp.py` (visible-value printer), `sim.py`/`gen_in.py` (constrained random
+    simulation) and `cvm.py`/`hou.py` (Houdini over visible values) apply directly; only the
+    property-specific facts change.
 
 ### `yosyshq_appnote_123_veer_p7` (2024/yosyshq): 2,988 states, 2.6 MB Lean
 

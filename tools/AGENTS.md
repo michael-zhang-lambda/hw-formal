@@ -41,7 +41,7 @@ These scripts were written while proving the HWMCC'25 `wordlevel-bv` benchmarks 
 
 | Tool | Purpose |
 |---|---|
-| `lean2smt.py` | Parses a generated btor2lean `.lean` file into SMT-LIB (`Model`: `states`, `inputs`, `decls`, `init`, `next`, `constraint`, `bad`). Handles `$Chunk` structures and type annotations; no `BVArray`. Everything SMT-based builds on it. |
+| `lean2smt.py` | Parses a generated btor2lean `.lean` file into SMT-LIB (`Model`: `states`, `inputs`, `decls`, `init`, `next`, `constraint`, `bad`). Handles `$Chunk` structures, type annotations and hex literals (`0x…#w`); no `BVArray`. Everything SMT-based builds on it. |
 | `houdini.py` | Generic Houdini over `S(k)` templates. `MODEL.lean [extra.smt]`; env `PAIRS=0` (no pair equalities), `GUARD=g` (guarded pairs), `MINIMIZE=1` (greedy shrink, writes a `---MIN---` section). Crashes with `(and true)` when every candidate drops: that means no invariant was found. |
 | `inv2lean.py` | SMT candidates → Lean proposition (equalities and implications only). `MODEL.lean OUT.inv`. |
 | `smt2lean.py` | Same, also `extract`, `bvsle/bvule/...`, `and`, `=>`; reads the `---MIN---` section. |
@@ -145,6 +145,27 @@ All scripts read `m.btor2` / `m.lean` / `fields.txt` in the current directory (`
 | `run.sh`, `hlog.py`, `drops.py`, `ctiat.sh`, `ctiq.py`, `show.py` | Houdini driver, drop log, drop order, CTI at drop time in protocol terms, candidate printer. |
 | `minimize.py` | Unsat-core minimization (same idea as `xa/minimize.py`). |
 | `tolean.py` | Emits the Lean `Inv` with decoded names (`s.v ^^^ k`). |
+
+### `cv/`: `yosyshq_appnote_123_cv32e40x_p530` (cv32e40x sequencer, yosys clk2fflogic)
+All scripts read `m.btor2` (symlink to the BTOR2) and `m.lean` (the generated, unproved model) in
+the current directory; run with `PYTHONPATH=tools/cv`. `run.sh` runs gen → simchk → hou → minimize →
+tolean. Candidates use `V(id)` (visible value of register `id`, a BTOR2 node id: its next-state
+term with clk/rst taken from the state) and `S(id)` (raw state).
+| Tool | Purpose |
+|---|---|
+| `bt.py` | BTOR2 parser and printer (`bt.py DEPTH node|nSTATE ...`); `cone()`. |
+| `vp.py` | Same, with clk2fflogic visible values shown as `V<id>`; `D<id>` prints a register's sampled D logic; negative depth recurses. |
+| `coi.py` | Registers in the cone of `bad`, with widths, inits and dependencies. |
+| `sim.py` | Compiles the BTOR2 to a Python step function (`init_state`, `step`, `cons_ok`, `bad`). |
+| `gen_in.py`, `gen3.py` | Inputs that keep the testbench assumptions: hold inputs over a clock period, two-step lookahead, per-assumption cone resampling, tie-offs at 0; `gen3.G` biases instruction words toward Zcmp encodings. |
+| `sev.py`, `simchk.py` | Evaluate SMT candidates on simulated states; `simchk.py CANDS a b n` writes `CANDS.ok`. |
+| `rtlchk.py` | The RTL-level sequencer argument checked directly on simulated runs. |
+| `cvm.py` | SMT model with a post-state copy (`nn_k`, inputs `j_k`, `cons_post`), `inst(c, 'pre'/'post')`, `solve`. |
+| `gen.py` | The p530 candidates (sequencer, buffer parse, bus bookkeeping, sleep/pointer modes, property flag). |
+| `hou.py` | Houdini for `Inv := constraint → Core` (`CANDS [ALL]` → `CANDS.surv`, SAFE/NOT SUFFICIENT). |
+| `cti.py`, `cti2.py`, `badcti.py` | CTI for one candidate (key registers pre/post; `cti2` also prints the buffer words); a bad state under the invariant. |
+| `minimize.py`, `tolean.py` | Greedy shrink (`.min`); Lean block with `rstOf`, `qi`, `Vs`, `Core`, `Inv` and the three lemmas. |
+| `inv.txt` | The final 93-conjunct invariant. |
 
 ## Typical workflow for a new safe benchmark
 
