@@ -3,8 +3,12 @@
 import HwFormal.TransSys
 import HwFormal.Trace
 import HwFormal.BVArray
+import Std.Tactic.BVDecide
 
 namespace benchmarks_initial_output_btor2_example_82_miter_miter
+
+set_option maxRecDepth 100000
+set_option maxHeartbeats 0
 
 structure State.«$Chunk0» where
   «instance_A.ap_CS_fsm» : BitVec 43
@@ -2711,8 +2715,205 @@ def benchmarks_initial_output_btor2_example_82_miter_miter_sys : TransSys State 
   )
 }
 
-theorem benchmarks_initial_output_btor2_example_82_miter_miter_safe : benchmarks_initial_output_btor2_example_82_miter_miter_sys.safe := by sorry
+/-! Invariant for the miter of two copies of the same HLS design.
 
-theorem benchmarks_initial_output_btor2_example_82_miter_miter_trace_safe : trace_safe benchmarks_initial_output_btor2_example_82_miter_miter_sys := by sorry
+The two instances have identical datapath logic, and both FSMs run the same
+43-state schedule: state 0 waits for the latched `ap_start`, then 1 → 2 → … → 42 → 0.
+The FSMs therefore stay equal and one-hot. A register is equal in A and B once
+it has been written in the current run: conjunct `2^k ≤ fsm → A.r = B.r` says `r` agrees from
+FSM state `k` on (`k` is one past its write state). A register written only when a flag `g` is
+set (`if (g) r <= …`) is claimed equal only under `g`, because otherwise it keeps its
+uninitialized value. Registers on which the copies may differ without affecting the output
+get no conjunct. -/
+def Inv (s : State) : Prop :=
+  (s.«instance_A.ap_CS_fsm» = s.«instance_B.ap_CS_fsm») ∧
+  (s.«instance_A.ap_CS_fsm» = 1#43 ∨ s.«instance_A.ap_CS_fsm» = 2#43 ∨ s.«instance_A.ap_CS_fsm» = 4#43 ∨ s.«instance_A.ap_CS_fsm» = 8#43 ∨ s.«instance_A.ap_CS_fsm» = 16#43 ∨ s.«instance_A.ap_CS_fsm» = 32#43 ∨ s.«instance_A.ap_CS_fsm» = 64#43 ∨ s.«instance_A.ap_CS_fsm» = 128#43 ∨ s.«instance_A.ap_CS_fsm» = 256#43 ∨ s.«instance_A.ap_CS_fsm» = 512#43 ∨ s.«instance_A.ap_CS_fsm» = 1024#43 ∨ s.«instance_A.ap_CS_fsm» = 2048#43 ∨ s.«instance_A.ap_CS_fsm» = 4096#43 ∨ s.«instance_A.ap_CS_fsm» = 8192#43 ∨ s.«instance_A.ap_CS_fsm» = 16384#43 ∨ s.«instance_A.ap_CS_fsm» = 32768#43 ∨ s.«instance_A.ap_CS_fsm» = 65536#43 ∨ s.«instance_A.ap_CS_fsm» = 131072#43 ∨ s.«instance_A.ap_CS_fsm» = 262144#43 ∨ s.«instance_A.ap_CS_fsm» = 524288#43 ∨ s.«instance_A.ap_CS_fsm» = 1048576#43 ∨ s.«instance_A.ap_CS_fsm» = 2097152#43 ∨ s.«instance_A.ap_CS_fsm» = 4194304#43 ∨ s.«instance_A.ap_CS_fsm» = 8388608#43 ∨ s.«instance_A.ap_CS_fsm» = 16777216#43 ∨ s.«instance_A.ap_CS_fsm» = 33554432#43 ∨ s.«instance_A.ap_CS_fsm» = 67108864#43 ∨ s.«instance_A.ap_CS_fsm» = 134217728#43 ∨ s.«instance_A.ap_CS_fsm» = 268435456#43 ∨ s.«instance_A.ap_CS_fsm» = 536870912#43 ∨ s.«instance_A.ap_CS_fsm» = 1073741824#43 ∨ s.«instance_A.ap_CS_fsm» = 2147483648#43 ∨ s.«instance_A.ap_CS_fsm» = 4294967296#43 ∨ s.«instance_A.ap_CS_fsm» = 8589934592#43 ∨ s.«instance_A.ap_CS_fsm» = 17179869184#43 ∨ s.«instance_A.ap_CS_fsm» = 34359738368#43 ∨ s.«instance_A.ap_CS_fsm» = 68719476736#43 ∨ s.«instance_A.ap_CS_fsm» = 137438953472#43 ∨ s.«instance_A.ap_CS_fsm» = 274877906944#43 ∨ s.«instance_A.ap_CS_fsm» = 549755813888#43 ∨ s.«instance_A.ap_CS_fsm» = 1099511627776#43 ∨ s.«instance_A.ap_CS_fsm» = 2199023255552#43 ∨ s.«instance_A.ap_CS_fsm» = 4398046511104#43) ∧
+  (2#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_reg_7582» = s.«instance_B.add_ln69_reg_7582») ∧
+  (2#43 ≤ s.«instance_A.ap_CS_fsm» → s.«_state_2» = s.«_state_6») ∧
+  (4#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.isNeg_reg_7600» = s.«instance_B.isNeg_reg_7600») ∧
+  (4#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_4_V_reg_7592» = s.«instance_B.op_4_V_reg_7592») ∧
+  (4#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.tmp_5_reg_7606» = s.«instance_B.tmp_5_reg_7606») ∧
+  (8#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_156_reg_7611» = s.«instance_B.ret_V_156_reg_7611») ∧
+  (16#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln768_5_reg_7643» = s.«instance_B.icmp_ln768_5_reg_7643») ∧
+  (16#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln786_4_reg_7648» = s.«instance_B.icmp_ln786_4_reg_7648») ∧
+  (16#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Result_96_reg_7627» = s.«instance_B.p_Result_96_reg_7627») ∧
+  (16#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Result_97_reg_7634» = s.«instance_B.p_Result_97_reg_7634») ∧
+  (16#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_3_reg_7621» = s.«instance_B.ret_3_reg_7621») ∧
+  (16#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_157_reg_7654» = s.«instance_B.ret_V_157_reg_7654») ∧
+  (32#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.and_ln414_reg_7702» = s.«instance_B.and_ln414_reg_7702») ∧
+  (32#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln870_reg_7692» = s.«instance_B.icmp_ln870_reg_7692») ∧
+  (32#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_210_V_reg_7713» = s.«instance_B.op_210_V_reg_7713») ∧
+  (32#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.mul_32s_4s_36_2_1_U2.top_mul_32s_4s_36_2_1_Multiplier_1_U.b» = s.«instance_B.mul_32s_4s_36_2_1_U2.top_mul_32s_4s_36_2_1_Multiplier_1_U.b») ∧
+  (32#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.mac_muladd_4s_2s_1ns_6_4_1_U4.top_mac_muladd_4s_2s_1ns_6_4_1_DSP48_0_U.in0» = s.«instance_B.mac_muladd_4s_2s_1ns_6_4_1_U4.top_mac_muladd_4s_2s_1ns_6_4_1_DSP48_0_U.in0») ∧
+  (32#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_7_reg_7679» = s.«instance_B.ret_V_7_reg_7679») ∧
+  (32#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.sub_ln731_reg_7697» = s.«instance_B.sub_ln731_reg_7697») ∧
+  (32#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.tmp_34_reg_7684» = s.«instance_B.tmp_34_reg_7684») ∧
+  (32#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.tmp_3_reg_7708» = s.«instance_B.tmp_3_reg_7708») ∧
+  (32#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.tmp_86_reg_7718» = s.«instance_B.tmp_86_reg_7718») ∧
+  (64#43 ≤ s.«instance_A.ap_CS_fsm» → s.«_state_1» = s.«_state_5») ∧
+  (64#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.mul_32s_4s_36_2_1_U2.dout» = s.«instance_B.mul_32s_4s_36_2_1_U2.dout») ∧
+  (64#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_212_V_reg_7762» = s.«instance_B.op_212_V_reg_7762») ∧
+  (64#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_38_V_reg_7736» = s.«instance_B.op_38_V_reg_7736») ∧
+  (64#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_46_V_reg_7757» = s.«instance_B.op_46_V_reg_7757») ∧
+  (64#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Val2_6_reg_7742» = s.«instance_B.p_Val2_6_reg_7742») ∧
+  (64#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.sel_tmp27_reg_7752» = s.«instance_B.sel_tmp27_reg_7752») ∧
+  (64#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.select_ln785_1_reg_7747» = s.«instance_B.select_ln785_1_reg_7747») ∧
+  (128#43 ≤ s.«instance_A.ap_CS_fsm» → s.«_state_3» = s.«_state_7») ∧
+  (128#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_214_V_reg_7829» = s.«instance_B.op_214_V_reg_7829») ∧
+  (128#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_54_V_reg_7772» = s.«instance_B.op_54_V_reg_7772») ∧
+  (128#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_55_V_reg_7786» = s.«instance_B.op_55_V_reg_7786») ∧
+  (128#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.mul_5s_2s_7_1_1_U3.top_mul_5s_2s_7_1_1_Multiplier_2_U.b» = s.«instance_B.mul_5s_2s_7_1_1_U3.top_mul_5s_2s_7_1_1_Multiplier_2_U.b») ∧
+  (128#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.mul_5s_2s_7_1_1_U3.top_mul_5s_2s_7_1_1_Multiplier_2_U.a» = s.«instance_B.mul_5s_2s_7_1_1_U3.top_mul_5s_2s_7_1_1_Multiplier_2_U.a») ∧
+  (128#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Result_100_reg_7809» = s.«instance_B.p_Result_100_reg_7809») ∧
+  (128#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Val2_27_reg_7803» = s.«instance_B.p_Val2_27_reg_7803») ∧
+  (128#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.r_4_reg_7780» = s.«instance_B.r_4_reg_7780») ∧
+  (256#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.mac_muladd_4s_2s_1ns_6_4_1_U4.top_mac_muladd_4s_2s_1ns_6_4_1_DSP48_0_U.dout» = s.«instance_B.mac_muladd_4s_2s_1ns_6_4_1_U4.top_mac_muladd_4s_2s_1ns_6_4_1_DSP48_0_U.dout») ∧
+  (256#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_216_V_reg_7886» = s.«instance_B.op_216_V_reg_7886») ∧
+  (256#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_57_V_reg_7846» = s.«instance_B.op_57_V_reg_7846») ∧
+  (256#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Result_104_reg_7863» = s.«instance_B.p_Result_104_reg_7863») ∧
+  (256#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Result_105_reg_7857» = s.«instance_B.p_Result_105_reg_7857») ∧
+  (256#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Result_106_reg_7878» = s.«instance_B.p_Result_106_reg_7878») ∧
+  (256#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Val2_37_reg_7872» = s.«instance_B.p_Val2_37_reg_7872») ∧
+  (256#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Val2_92_reg_7840» = s.«instance_B.p_Val2_92_reg_7840») ∧
+  (256#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.trunc_ln851_13_reg_7852» = s.«instance_B.trunc_ln851_13_reg_7852») ∧
+  (512#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln1498_3_reg_7906» = s.«instance_B.icmp_ln1498_3_reg_7906») ∧
+  (512#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_160_V_reg_7901» = s.«instance_B.op_160_V_reg_7901») ∧
+  (512#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_160_reg_7916» = s.«instance_B.ret_V_160_reg_7916») ∧
+  (512#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_48_reg_7896» = s.«instance_B.ret_V_48_reg_7896») ∧
+  (512#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.signbit_26_reg_7911» = s.«instance_B.signbit_26_reg_7911») ∧
+  (1024#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_47_reg_7962» = s.«instance_B.add_ln69_47_reg_7962») ∧
+  (1024#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln1498_2_reg_7947» = s.«instance_B.icmp_ln1498_2_reg_7947») ∧
+  (1024#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_107_V_reg_7931» = s.«instance_B.op_107_V_reg_7931») ∧
+  (1024#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_113_V_reg_7952» = s.«instance_B.op_113_V_reg_7952») ∧
+  (1024#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_222_V_reg_7957» = s.«instance_B.op_222_V_reg_7957») ∧
+  (1024#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_reg_7926» = s.«instance_B.ret_reg_7926») ∧
+  (2048#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln691_20_reg_7995» = s.«instance_B.add_ln691_20_reg_7995») ∧
+  (2048#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.r_V_8_reg_7967» = s.«instance_B.r_V_8_reg_7967») ∧
+  (2048#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_162_reg_7984» = s.«instance_B.ret_V_162_reg_7984») ∧
+  (2048#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_169_cast_reg_7989» = s.«instance_B.ret_V_169_cast_reg_7989») ∧
+  (2048#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_71_cast_reg_7972» = s.«instance_B.ret_V_71_cast_reg_7972») ∧
+  (2048#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.trunc_ln851_7_reg_7979» = s.«instance_B.trunc_ln851_7_reg_7979») ∧
+  (4096#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln691_3_reg_8011» = s.«instance_B.add_ln691_3_reg_8011») ∧
+  (4096#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_16_reg_8026» = s.«instance_B.add_ln69_16_reg_8026») ∧
+  (4096#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln851_2_reg_8006» = s.«instance_B.icmp_ln851_2_reg_8006») ∧
+  (4096#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.lhs_V_16_reg_8000» = s.«instance_B.lhs_V_16_reg_8000») ∧
+  (4096#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_164_reg_8021» = s.«instance_B.ret_V_164_reg_8021») ∧
+  (4096#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.signbit_27_reg_8016» = s.«instance_B.signbit_27_reg_8016») ∧
+  (8192#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln1497_reg_8046» = s.«instance_B.icmp_ln1497_reg_8046») ∧
+  (8192#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_119_V_reg_8041» = s.«instance_B.op_119_V_reg_8041») ∧
+  (8192#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_185_V_reg_8036» = s.«instance_B.op_185_V_reg_8036») ∧
+  (8192#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_230_V_reg_8051» = s.«instance_B.op_230_V_reg_8051») ∧
+  (16384#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln768_7_reg_8097» = s.«instance_B.icmp_ln768_7_reg_8097») ∧
+  (16384#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln786_6_reg_8102» = s.«instance_B.icmp_ln786_6_reg_8102») ∧
+  (16384#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln878_reg_8072» = s.«instance_B.icmp_ln878_reg_8072») ∧
+  (16384#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.lhs_V_29_reg_8062» = s.«instance_B.lhs_V_29_reg_8062») ∧
+  (16384#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.newsignbit_reg_8089» = s.«instance_B.newsignbit_reg_8089») ∧
+  (16384#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_232_V_reg_8107» = s.«instance_B.op_232_V_reg_8107») ∧
+  (16384#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Result_107_reg_8082» = s.«instance_B.p_Result_107_reg_8082») ∧
+  (16384#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_134_reg_8067» = s.«instance_B.ret_V_134_reg_8067») ∧
+  (16384#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.trunc_ln69_1_reg_8077» = s.«instance_B.trunc_ln69_1_reg_8077») ∧
+  (32768#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_19_reg_8122» = s.«instance_B.add_ln69_19_reg_8122») ∧
+  (32768#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_23_reg_8127» = s.«instance_B.add_ln69_23_reg_8127») ∧
+  (32768#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_123_reg_8112» = s.«instance_B.ret_V_123_reg_8112») ∧
+  (32768#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_167_reg_8117» = s.«instance_B.ret_V_167_reg_8117») ∧
+  (65536#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_130_V_reg_8132» = s.«instance_B.op_130_V_reg_8132») ∧
+  (65536#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_168_reg_8137» = s.«instance_B.ret_V_168_reg_8137») ∧
+  (65536#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_176_cast_reg_8142» = s.«instance_B.ret_V_176_cast_reg_8142») ∧
+  (131072#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_25_reg_8166» = s.«instance_B.add_ln69_25_reg_8166») ∧
+  (131072#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_153_reg_8156» = s.«instance_B.ret_V_153_reg_8156») ∧
+  (131072#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_170_reg_8161» = s.«instance_B.ret_V_170_reg_8161») ∧
+  (131072#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.signbit_12_reg_8149» = s.«instance_B.signbit_12_reg_8149») ∧
+  (262144#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_30_reg_8176» = s.«instance_B.add_ln69_30_reg_8176») ∧
+  (262144#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_171_reg_8171» = s.«instance_B.ret_V_171_reg_8171») ∧
+  (524288#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_249_V_reg_8181» = s.«instance_B.op_249_V_reg_8181») ∧
+  (1048576#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_173_reg_8186» = s.«instance_B.ret_V_173_reg_8186») ∧
+  (2097152#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_34_reg_8239» = s.«instance_B.add_ln69_34_reg_8239») ∧
+  (2097152#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln768_6_reg_8223» = s.«instance_B.icmp_ln768_6_reg_8223») ∧
+  (2097152#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln786_5_reg_8228» = s.«instance_B.icmp_ln786_5_reg_8228») ∧
+  (2097152#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Result_101_reg_8204» = s.«instance_B.p_Result_101_reg_8204») ∧
+  (2097152#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Result_102_reg_8216» = s.«instance_B.p_Result_102_reg_8216») ∧
+  (2097152#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_137_reg_8191» = s.«instance_B.ret_V_137_reg_8191») ∧
+  (2097152#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_174_reg_8234» = s.«instance_B.ret_V_174_reg_8234») ∧
+  (2097152#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_38_reg_8197» = s.«instance_B.ret_V_38_reg_8197») ∧
+  (2097152#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.trunc_ln728_reg_8211» = s.«instance_B.trunc_ln728_reg_8211») ∧
+  (4194304#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln851_11_reg_8254» = s.«instance_B.icmp_ln851_11_reg_8254») ∧
+  (4194304#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_147_V_reg_8244» = s.«instance_B.op_147_V_reg_8244») ∧
+  (4194304#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_255_V_reg_8249» = s.«instance_B.op_255_V_reg_8249») ∧
+  (8388608#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A._0816_» = s.«instance_B._0816_») ∧
+  (8388608#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln851_11_reg_8254» = 1#1 → s.«instance_A.add_ln691_25_reg_8275» = s.«instance_B.add_ln691_25_reg_8275») ∧
+  (8388608#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_41_reg_8280» = s.«instance_B.add_ln69_41_reg_8280») ∧
+  (8388608#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_183_cast_reg_8269» = s.«instance_B.ret_V_183_cast_reg_8269») ∧
+  (8388608#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_39_reg_8259» = s.«instance_B.ret_V_39_reg_8259») ∧
+  (16777216#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_263_V_reg_8285» = s.«instance_B.op_263_V_reg_8285») ∧
+  (33554432#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln691_26_reg_8306» = s.«instance_B.add_ln691_26_reg_8306») ∧
+  (33554432#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln851_12_reg_8301» = s.«instance_B.icmp_ln851_12_reg_8301») ∧
+  (33554432#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_177_reg_8290» = s.«instance_B.ret_V_177_reg_8290») ∧
+  (33554432#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_185_cast_reg_8295» = s.«instance_B.ret_V_185_cast_reg_8295») ∧
+  (67108864#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln851_13_reg_8323» = s.«instance_B.icmp_ln851_13_reg_8323») ∧
+  (67108864#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_179_reg_8311» = s.«instance_B.ret_V_179_reg_8311») ∧
+  (67108864#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_187_cast_reg_8316» = s.«instance_B.ret_V_187_cast_reg_8316») ∧
+  (134217728#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.and_ln786_4_reg_8338» = s.«instance_B.and_ln786_4_reg_8338») ∧
+  (134217728#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_267_V_reg_8348» = s.«instance_B.op_267_V_reg_8348») ∧
+  (134217728#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.or_ln785_12_reg_8333» = s.«instance_B.or_ln785_12_reg_8333») ∧
+  (134217728#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.p_Result_112_reg_8328» = s.«instance_B.p_Result_112_reg_8328») ∧
+  (134217728#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.select_ln340_8_reg_8343» = s.«instance_B.select_ln340_8_reg_8343») ∧
+  (268435456#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_48_reg_8364» = s.«instance_B.add_ln69_48_reg_8364») ∧
+  (268435456#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_176_V_reg_8353» = s.«instance_B.op_176_V_reg_8353») ∧
+  (268435456#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_182_reg_8359» = s.«instance_B.ret_V_182_reg_8359») ∧
+  (536870912#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_274_V_reg_8369» = s.«instance_B.op_274_V_reg_8369») ∧
+  (1073741824#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln691_28_reg_8416» = s.«instance_B.add_ln691_28_reg_8416») ∧
+  (1073741824#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln851_14_reg_8411» = s.«instance_B.icmp_ln851_14_reg_8411») ∧
+  (1073741824#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_191_V_reg_8395» = s.«instance_B.op_191_V_reg_8395») ∧
+  (1073741824#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_56_V_reg_8374» = s.«instance_B.op_56_V_reg_8374») ∧
+  (1073741824#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.or_ln384_5_reg_8390» = s.«instance_B.or_ln384_5_reg_8390») ∧
+  (1073741824#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.overflow_11_reg_8385» = s.«instance_B.overflow_11_reg_8385») ∧
+  (1073741824#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_145_reg_8380» = s.«instance_B.ret_V_145_reg_8380») ∧
+  (1073741824#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_183_reg_8400» = s.«instance_B.ret_V_183_reg_8400») ∧
+  (1073741824#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_191_cast_reg_8405» = s.«instance_B.ret_V_191_cast_reg_8405») ∧
+  (2147483648#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_50_reg_8426» = s.«instance_B.add_ln69_50_reg_8426») ∧
+  (2147483648#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_185_reg_8421» = s.«instance_B.ret_V_185_reg_8421») ∧
+  (4294967296#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_187_reg_8436» = s.«instance_B.ret_V_187_reg_8436») ∧
+  (4294967296#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_196_cast_reg_8441» = s.«instance_B.ret_V_196_cast_reg_8441») ∧
+  (8589934592#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_283_V_reg_8448» = s.«instance_B.op_283_V_reg_8448») ∧
+  (17179869184#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln691_31_reg_8469» = s.«instance_B.add_ln691_31_reg_8469») ∧
+  (17179869184#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln851_16_reg_8474» = s.«instance_B.icmp_ln851_16_reg_8474») ∧
+  (17179869184#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_177_V_reg_8453» = s.«instance_B.op_177_V_reg_8453») ∧
+  (17179869184#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_189_reg_8458» = s.«instance_B.ret_V_189_reg_8458») ∧
+  (17179869184#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_198_cast_reg_8463» = s.«instance_B.ret_V_198_cast_reg_8463») ∧
+  (34359738368#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.icmp_ln851_16_reg_8474» = 1#1 → s.«instance_A.add_ln691_32_reg_8507» = s.«instance_B.add_ln691_32_reg_8507») ∧
+  (34359738368#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.or_ln785_9_reg_8484» = s.«instance_B.or_ln785_9_reg_8484») ∧
+  (34359738368#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_1_reg_8479» = s.«instance_B.ret_1_reg_8479») ∧
+  (34359738368#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_190_reg_8496» = s.«instance_B.ret_V_190_reg_8496») ∧
+  (34359738368#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_200_cast_reg_8501» = s.«instance_B.ret_V_200_cast_reg_8501») ∧
+  (34359738368#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.underflow_8_reg_8490» = s.«instance_B.underflow_8_reg_8490») ∧
+  (68719476736#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_288_V_reg_8512» = s.«instance_B.op_288_V_reg_8512») ∧
+  (137438953472#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_56_reg_8522» = s.«instance_B.add_ln69_56_reg_8522») ∧
+  (137438953472#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_194_reg_8517» = s.«instance_B.ret_V_194_reg_8517») ∧
+  (274877906944#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_293_V_reg_8527» = s.«instance_B.op_293_V_reg_8527») ∧
+  (549755813888#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_196_reg_8532» = s.«instance_B.ret_V_196_reg_8532») ∧
+  (1099511627776#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_297_V_reg_8537» = s.«instance_B.op_297_V_reg_8537») ∧
+  (2199023255552#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.add_ln69_66_reg_8547» = s.«instance_B.add_ln69_66_reg_8547») ∧
+  (2199023255552#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.ret_V_198_reg_8542» = s.«instance_B.ret_V_198_reg_8542») ∧
+  (4398046511104#43 ≤ s.«instance_A.ap_CS_fsm» → s.«instance_A.op_304_V_reg_8552» = s.«instance_B.op_304_V_reg_8552»)
+
+theorem inv_init : ∀ s i, benchmarks_initial_output_btor2_example_82_miter_miter_sys.Init s i → benchmarks_initial_output_btor2_example_82_miter_miter_sys.Constraint s i → Inv s := by
+  rintro s i ⟨o, rfl⟩ hc
+  simp only [TransSys.Constraint, benchmarks_initial_output_btor2_example_82_miter_miter_sys, Inv] at *; bv_decide (config := { timeout := 3000 })
+
+theorem inv_step : ∀ s s' i, Inv s → benchmarks_initial_output_btor2_example_82_miter_miter_sys.Constraint s i → benchmarks_initial_output_btor2_example_82_miter_miter_sys.Trans s s' i → Inv s' := by
+  rintro s s' i ih hc rfl
+  simp only [TransSys.Constraint, benchmarks_initial_output_btor2_example_82_miter_miter_sys, Inv] at *
+  bv_decide (config := { timeout := 3000 })
+
+theorem inv_safe : ∀ s i, Inv s → benchmarks_initial_output_btor2_example_82_miter_miter_sys.Constraint s i → ¬ benchmarks_initial_output_btor2_example_82_miter_miter_sys.Bad s i := by
+  rintro s i ih hc
+  simp only [TransSys.Bad, TransSys.Constraint, benchmarks_initial_output_btor2_example_82_miter_miter_sys, Inv] at *
+  bv_decide (config := { timeout := 3000 })
+
+theorem benchmarks_initial_output_btor2_example_82_miter_miter_safe : benchmarks_initial_output_btor2_example_82_miter_miter_sys.safe :=
+  benchmarks_initial_output_btor2_example_82_miter_miter_sys.safe_of_inv Inv inv_init inv_step inv_safe
+
+theorem benchmarks_initial_output_btor2_example_82_miter_miter_trace_safe : trace_safe benchmarks_initial_output_btor2_example_82_miter_miter_sys :=
+  Trace.safe_of_inv benchmarks_initial_output_btor2_example_82_miter_miter_sys Inv inv_init inv_step inv_safe
 
 end benchmarks_initial_output_btor2_example_82_miter_miter

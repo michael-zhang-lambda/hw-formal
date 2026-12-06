@@ -1,12 +1,14 @@
+"""inv.json -> proof.lean (Inv, inv_init/step/safe, both theorems), for insert_proof.py."""
 import json
-c=json.load(open('cands.json')); FW=c[0][3]
-fa=c[0][1]; fb=c[0][2]
+inv=json.load(open('inv.json')); FW=inv['FW']; fa=inv['fa']; fb=inv['fb']
 F=lambda n: f"s.«{n}»"
 lines=[f"  ({F(fa)} = {F(fb)})",
        "  (" + " ∨ ".join(f"{F(fa)} = {1<<k}#{FW}" for k in range(FW)) + ")"]
-for _,a,b,k in c[1:]:
-    lines.append(f"  ({1<<k}#{FW} ≤ {F(fa)} → {F(a)} = {F(b)})")
-inv=" ∧\n".join(lines)
+for a,b,k,g in inv['conj']:
+    e=f"{F(a)} = {F(b)}"
+    if g: e=f"{F(g)} = 1#1 → {e}"
+    lines.append(f"  ({1<<k}#{FW} ≤ {F(fa)} → {e})")
+body=" ∧\n".join(lines)
 P=f"""--header:set_option maxRecDepth 100000
 --header:set_option maxHeartbeats 0
 
@@ -15,11 +17,13 @@ P=f"""--header:set_option maxRecDepth 100000
 The two instances have identical datapath logic, and both FSMs run the same
 {FW}-state schedule: state 0 waits for the latched `ap_start`, then 1 → 2 → … → {FW-1} → 0.
 The FSMs therefore stay equal and one-hot. A register is equal in A and B once
-it has been written in the current run: register `r` gets guard
-`2^k ≤ fsm`, where `k` is the first FSM state at which its inputs are all
-equal. Each `k` comes from a forward data-flow pass over the schedule. -/
+it has been written in the current run: conjunct `2^k ≤ fsm → A.r = B.r` says `r` agrees from
+FSM state `k` on (`k` is one past its write state). A register written only when a flag `g` is
+set (`if (g) r <= …`) is claimed equal only under `g`, because otherwise it keeps its
+uninitialized value. Registers on which the copies may differ without affecting the output
+get no conjunct. -/
 def Inv (s : State) : Prop :=
-{inv}
+{body}
 
 theorem inv_init : ∀ s i, {{N}}_sys.Init s i → {{N}}_sys.Constraint s i → Inv s := by
   rintro s i ⟨o, rfl⟩ hc
@@ -42,3 +46,4 @@ theorem {{N}}_trace_safe : trace_safe {{N}}_sys :=
   Trace.safe_of_inv {{N}}_sys Inv inv_init inv_step inv_safe
 """
 open('proof.lean','w').write(P.replace('{{N}}','{N}'))
+print('wrote proof.lean', len(lines), 'conjuncts')

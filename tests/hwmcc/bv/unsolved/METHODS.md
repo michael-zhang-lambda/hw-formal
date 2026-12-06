@@ -357,36 +357,42 @@ counterexample, which converts directly to `cex_inp`.
   It identified `Mono6_1` as unsafe and gave the `fifo`, `prodbin`, `fermat1` and `geo2`
   invariants directly.
 
-### 3.8 Miters of two copies of one design: per-register equality stages (`example_10`)
+### 3.8 Miters of two copies of one design: per-register equality stages (`example_10`, `_82`, `_95`)
 
-**Used for:** `benchmarks_initial_output_btor2_example_10_miter_miter` (2025/hkust, 541 states).
-The miter runs two HLS outputs, `instance_A` and `instance_B`, on the same latched operands
+**Used for:** `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter` (2025/hkust).
+Each miter runs two HLS outputs, `instance_A` and `instance_B`, on the same latched operands
 (`op_*_internal`, set once from the inputs and then frozen). `bad` holds when both FSMs are in
 their last state and the outputs differ. Houdini with plain pair equalities fails, because the
 uninitialized registers make `A.r = B.r` false at the start.
 
 1. **Compare the copies structurally** (`miter/canon.py`): hash each register's next-state DAG
-   with `instance_A.`/`instance_B.` erased. For `example_10`, 222 of 223 updates are identical.
-   Only `ap_CS_fsm` differs.
+   with `instance_A.`/`instance_B.` erased. Only `ap_CS_fsm` differs in all three. Unnamed states
+   must be paired first: `example_82` has 4 per copy, matched by position (`ev.py`). Without the
+   pairing, a datapath register looks different.
 2. **Tabulate the FSMs** (`miter/fsm.py`): evaluate each FSM update on every one-hot state,
-   with `ap_start` and the free `'bx` default input at both extremes. Both are the same linear
-   schedule: 0 waits for start, then 1 → … → 43 → 0. So `A.fsm = B.fsm` and one-hot are
-   inductive.
-3. **Forward pass over the schedule** (`miter/flow.py`): for each FSM state `s`, specialize every
-   register's update to `fsm = 2^s` by constant-folding (`ite` on a constant condition keeps one
-   branch). Then `r` is equal in state `s+1` if the rest reads only shared states and registers
-   already equal in state `s`. Start with nothing equal in state 0. The sets grow monotonically
-   and reach all 222 registers by state 43. So each register gets a threshold `k_r`, and the
-   invariant is `A.fsm = B.fsm ∧ onehot(A.fsm) ∧ ⋀_r (2^k_r ≤ A.fsm → A.r = B.r)`. Every
-   conjunct says what the schedule does: once a value has been computed from equal operands in
-   this run, the copies agree on it.
-4. **Check** (`miter/chk.py`): bitwuzla, about 22 s for all three obligations. Then
-   `miter/tolean.py`. Lean's `bv_decide` checks the 224-conjunct `Inv` with the plain
-   `simp only [...]; bv_decide` lemmas in about 100 s. The multipliers in the step obligation
-   were not a problem.
+   with `ap_start` and the free `'bx` default input at both extremes. All are linear schedules
+   (0 waits for start, then 1 → … → last → 0), so `A.fsm = B.fsm` and one-hot are inductive.
+3. **Write stages** (`miter/stages.py`, by sampling): most registers change in exactly one FSM
+   state `w`. A few (multiplier pipeline registers and the like) change every cycle.
+   **Conditional writes** (`miter/condw.py`): specialize the update at `w` and look for
+   `ite(g, f, r)`. Then `r` is written only when `g` holds and otherwise keeps its uninitialized
+   value. The consumers read it under `g` too (for example `ite(ret_V_117, sub_ln1345, 0)`).
+4. **Candidates and Houdini** (`miter/hou.py`): `2^(w+1) ≤ fsm → A.r = B.r` for each single-write
+   register; also `… → g_A = 1 → A.r = B.r` for each conditional write; and every threshold for
+   the every-cycle registers. Houdini keeps the inductive ones, and the smallest threshold per
+   register goes into the invariant. Each conjunct says what the schedule does: once a value has
+   been computed from equal operands in this run, the copies agree on it. Dropped candidates were
+   the unguarded forms of conditional writes, and registers whose difference is masked before
+   the output (6 in `example_95`).
+   - `example_10` has no conditional writes, and a purely syntactic forward pass (`miter/flow.py`)
+     was enough: constant-fold each update at `fsm = 2^s`, then check that it reads only shared
+     states and registers already equal. That pass fails on 82 and 95 because of the conditional
+     writes.
+5. **Check** (`miter/chk.py`, bitwuzla), then `miter/tolean.py`. The plain
+   `simp only [...]; bv_decide` lemmas check in Lean; for `example_10` this takes about 100 s.
+   The multipliers in the step obligation were not a problem.
 
-`miter/run.sh NAME` runs steps 1–4. It reproduces `example_10`. On `example_95` the shape
-matches, but 55 registers are never shown equal and safety fails (see UNSOLVED.md).
+`miter/run.sh NAME` runs steps 1–5.
 
 ## 4. Tools
 
@@ -429,7 +435,7 @@ relative to `tools/`.
 | `tools/smt2lean2.py` | New | SMT → Lean with width inference (`concat`, `bvadd`, `zero_extend`, `not`, `#b` literals). |
 | `tools/aig/btor2v.py` | New (not used for proofs) | BTOR2 → Verilog → (yosys) AIGER. It was written to try ABC `pdr` on `a16_p75`, which was then **dropped on purpose**: invariants for unsolved benchmarks must come from understanding the design. |
 | `tools/dsp/gen.py` | New | Generates the `fastfir` candidates from the PHASE_TWO assertion (§3.5). |
-| `tools/miter/run.sh` (+ `canon.py`, `fsm.py`, `flow.py`, `chk.py`, `tolean.py`) | New | HLS miters: structural A/B comparison, FSM schedule, per-register equality stages, bitwuzla check, Lean `Inv` (§3.8). |
+| `tools/miter/run.sh` (+ `canon.py`, `fsm.py`, `stages.py`, `condw.py`, `hou.py`, `chk.py`, `tolean.py`) | New | HLS miters: structural A/B comparison, FSM schedule, write stages and conditional writes, threshold Houdini, bitwuzla check, Lean `Inv` (§3.8). |
 | `tools/dsp/cti.py` | New | Prints a bad CTI under a Houdini result, showing the key registers and inputs. |
 | `tools/dsp/sim.py` | New | Concrete step-by-step simulation with bitwuzla: fixed inputs, free abstract inputs solved for, the constraint enforced, `bad` checked at each step. If a step is infeasible, it bisects the flattened constraint to find the conflicting conjuncts. |
 | `tools/dsp/gen_lean.py` | New | Writes the `fastfir` Lean proof (`def V`, `Inv`, the three lemmas). |

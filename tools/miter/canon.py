@@ -6,7 +6,8 @@ init={};nxt={}
 for t in L:
     if t[1]=='init': init[t[3]]=t[4]
     if t[1]=='next': nxt[t[3]]=t[4]
-name={t[0]:(t[3] if len(t)>3 else 'anon'+t[0]) for t in L if t[1] in('state','input')}
+import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from ev import name
 memo={}
 def canon(i,side):
     # replace instance_X. by inst.

@@ -4,6 +4,13 @@ L=[l.split(';')[0].split() for l in open('m.btor2') if l.strip() and not l.start
 nodes={t[0]:t for t in L}
 nxt={t[3]:t[4] for t in L if t[1]=='next'}
 name={t[0]:(t[3] if len(t)>3 else 'in'+t[0]) for t in L if t[1] in('state','input')}
+# unnamed states: the first half belong to instance_A, the second half to instance_B (same order)
+_anon=[t[0] for t in L if t[1]=='state' and len(t)<=3]
+for _k,_j in enumerate(_anon):
+    _h=len(_anon)//2
+    name[_j]=f"instance_{'A' if _k<_h else 'B'}.anon{_k%_h if _h else _k}"
+assert len(_anon)%2==0 and all(nodes[_anon[k]][2]==nodes[_anon[k+len(_anon)//2]][2] for k in range(len(_anon)//2)), 'unnamed states do not pair up'
+
 byname={v:k for k,v in name.items()}
 def W(j): return int(nodes[nodes[j][2]][3])
 def ev(i,env,memo):
