@@ -107,6 +107,21 @@ Run in a scratch directory, in this order: `gen.py` → `simchk.py cands.txt` �
 | `sim.py` | Concrete step-by-step simulation with bitwuzla; bisects the constraint when a step is infeasible. |
 | `gen_lean.py` | Writes the Lean proof (`def V`, `Inv`, three lemmas) to `<N>.proof`. |
 
+### `miter/`: HLS miters of two copies of one design (`example_10`)
+All scripts read `m.btor2` / `m.lean` in the current directory (`run.sh` copies them there).
+| Tool | Purpose |
+|---|---|
+| `run.sh` | `NAME`: the whole pipeline below; writes `proof.lean` for `insert_proof.py`. |
+| `ev.py` | BTOR2 parser and concrete evaluator (`ev(node, env, memo)`); exports `FW` (FSM width) and `UNDEF` (the FSMs' free `'bx` inputs). |
+| `canon.py` | Hashes each register's next-state DAG with `instance_A.`/`instance_B.` erased; lists the registers whose updates differ. |
+| `fsm.py` | Tabulates both FSMs from every one-hot state; exits non-zero unless both are the linear schedule `0 -start-> 1 -> … -> FW-1 -> 0`. |
+| `stages.py` | Samples in which FSM states each register changes (diagnostic). |
+| `flow.py` | Forward equality pass over the schedule (constant-folds each update at `fsm = 2^s`); writes `first.json` (threshold state per register) and reports registers never shown equal. |
+| `mk.py` | Maps BTOR2 states to Lean fields by position (checks widths); writes `cands.json`. |
+| `chk.py` | bitwuzla check of init / safe / step for the threshold invariant. |
+| `tolean.py` | Writes `proof.lean` (`Inv` + the three lemmas + both theorems). |
+| `cone.py`, `pp.py` | Support set and bounded-depth pretty-print of a node or a state's next function. |
+
 ### `pgm/`: `pgm_protocol_8_prop6_func_interl` (explicit-state)
 | Tool | Purpose |
 |---|---|

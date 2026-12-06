@@ -15,8 +15,8 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 | Status | Count | Files |
 |---|---|---|
-| Proved | 11 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl` |
-| Unsolved | 28 | the rest of this page |
+| Proved | 12 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl`, `benchmarks_initial_output_btor2_example_10_miter_miter` |
+| Unsolved | 27 | the rest of this page |
 
 ## Prior results for the proved benchmarks
 
@@ -30,6 +30,7 @@ records, checked against the HWMCC'19, '20, '24 and '25 result tables:
 | `rast_p17` | none | HWMCC'20: every solver timed out or returned unknown |
 | `rast_p20`, `fifo_p0`, `a16_p75` | none | not in the '19/'20/'24 tables; HWMCC'25 timeouts only |
 | `xepic_a12` | none known | HWMCC'25 timeouts; earlier tables not checked |
+| `benchmarks_initial_output_btor2_example_10_miter_miter` | none | only in the HWMCC'25 tables, where every configuration returned none or unknown |
 | `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll` | true (expected) | sv-benchmarks `.yml` labels (below); individual SV-COMP tool results not checked |
 
 ## Expected verdicts (SV-COMP-derived files)
@@ -157,6 +158,16 @@ These come from the `.yml` task files in sv-benchmarks
     unaccepted output stays valid.
   - A random simulator of the model screened candidates before each Houdini run.
   - 251 conjuncts after minimization; Lean checks the file in about 37 s. See METHODS.md §3.4.
+- **HLS miter of two copies of one design (`example_10`):** `canon.py` showed that A and B
+  have the same 222 datapath register updates. The two FSM updates differ as logic, but from every
+  one-hot state both go through the same linear 44-state schedule: wait in state 0 for the latched
+  `ap_start`, then 1 → … → 43 → 0. The operands are latched once and shared by both copies.
+  - Invariant: the FSMs are equal and one-hot, and for every register `r`,
+    `2^k_r ≤ fsm → A.r = B.r`. `k_r` is the first state from which `r` is guaranteed equal. It
+    comes from a forward pass over the schedule: specialize `r`'s update to each FSM state, and
+    check that it reads only shared inputs and registers already known equal. Uninitialized
+    registers differ until written, and nothing is claimed in state 0.
+  - 224 conjuncts; Lean checks the file in about 100 s. See METHODS.md §3.8 and `tools/miter/`.
 - **The `valid`/`reset0` encoding:** SV-COMP models translated by CPAchecker use this
   encoding. The invariant shape is
   `(reset0 = 0 ∧ valid = 0) ∨ (reset0 = 1 ∧ (valid = 1 → disjunction over pc))`.
@@ -263,25 +274,21 @@ These come from the `.yml` task files in sv-benchmarks
 
 ## Hardware benchmarks
 
-### Miters: `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter` (2025/hkust): 541 / 440 / 576 states
+### Miters: `benchmarks_initial_output_btor2_example_{82,95}_miter_miter` (2025/hkust): 440 / 576 states
 
-- **Design:** an equivalence check between two HLS-generated versions (`instance_A`,
-  `instance_B`) of the same C function. `bad` compares the outputs when both FSMs
-  (`ap_CS_fsm`, 43 bits) are in the final state.
-- **Tried:** `example_82` only, with Houdini using default templates (constant and
-  same-width pair equalities). Every candidate was eliminated (Houdini then crashes on an
-  empty `(and true)` query).
-- **Why it's hard:**
-  - The two instances are scheduled and register-allocated differently, so their registers
-    don't line up one-to-one, and the FSMs are probably at different steps at the same
-    time.
-  - The equivalence holds at the transaction level, not cycle by cycle.
-- **Possible approach:**
-  - Align the two FSMs: find which state of A corresponds to which state of B, then
-    template `fsmA = a ∧ fsmB = b → regA_i = f(regB_j)`.
-  - Or prove each instance computes the reference C function (a functional spec in Lean)
-    and compose. Decomposing per HLS operation (`op_*` registers) might make the
-    `bv_decide` queries small.
+`example_10` is proved; see "Methods that worked" and METHODS.md §3.8. `tools/miter/run.sh`
+runs the `example_10` argument on a sibling.
+
+- **`example_95`:** the same shape. The datapath updates are identical except for the FSM, and
+  the schedule is linear with 104 states. But the forward pass never shows 55 registers equal
+  (for example `op_295_V_reg_10871` and `add_ln691_20_reg_10381`), so the safety check fails.
+  Next step: look at how those registers are updated. They may be written in several states,
+  or depend on a register from a later state. The guard for each register may need to be a set
+  of states, not a threshold.
+- **`example_82`:** besides the FSM, the update of `op_222_V_reg_7957` differs between A and B,
+  so this is a real non-identical miter. Also tried: Houdini with default templates (constant and
+  same-width pair equalities) eliminated every candidate. Next step: compare the two
+  `op_222_V_reg_7957` updates and check whether they agree whenever the value is used.
 
 ### Processor refinement checks (2024/hkust/refinement_checking)
 
