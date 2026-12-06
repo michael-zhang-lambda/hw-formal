@@ -117,10 +117,10 @@ All scripts read `m.btor2` / `m.lean` / `fields.txt` in the current directory (`
 | `fsm.py` | Tabulates both FSMs from every one-hot state; exits non-zero unless both are the linear schedule `0 -start-> 1 -> … -> FW-1 -> 0`. |
 | `stages.py` | `stages.json`: the FSM states in which each register changes (random sampling). |
 | `condw.py` | `condw.json`: conditional writes `ite(g, f, r)` at the write state, with the guard. |
-| `hou.py` | Houdini over threshold candidates (plain and guarded); writes `inv.json` (smallest surviving threshold per register). |
+| `hou.py` | Houdini over one threshold candidate per register (from `first.json`, else the write state, else the registers read) plus guarded candidates for conditional writes; writes `inv.json`. Candidates are sorted by threshold (bitwuzla is very order-sensitive), and models are requested only after a sat answer. |
 | `chk.py` | bitwuzla check of init / safe / step for `inv.json`; exits non-zero on failure. |
 | `tolean.py` | `inv.json` → `proof.lean` (`Inv` + the three lemmas + both theorems). |
-| `flow.py` | Purely syntactic forward equality pass (constant-folds each update at `fsm = 2^s`). Enough for `example_10`; a diagnostic otherwise (lists registers never shown equal). Writes `first.json`. |
+| `flow.py` | Purely syntactic forward equality pass (constant-folds each update at `fsm = 2^s`). Writes `first.json` (the thresholds `hou.py` prefers) and lists registers it never shows equal. Enough on its own for `example_10`. |
 | `cone.py`, `pp.py` | Support set and bounded-depth pretty-print of a node or a state's next function. |
 
 ### `pgm/`: `pgm_protocol_8_prop6_func_interl` (explicit-state)

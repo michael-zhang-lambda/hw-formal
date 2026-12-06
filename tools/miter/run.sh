@@ -14,6 +14,7 @@ python3 $D/canon.py | tail -1       # expect: only ap_CS_fsm differs
 python3 $D/fsm.py                   # exits non-zero unless the schedule is linear
 python3 $D/stages.py | head -1      # stages.json: FSM states in which each register changes
 python3 $D/condw.py                 # condw.json: conditional writes `if (g) r <= ...`
+python3 $D/flow.py | tail -2        # first.json: syntactic thresholds (used for every-cycle registers)
 python3 $D/hou.py                   # inv.json
 python3 $D/chk.py
 python3 $D/tolean.py

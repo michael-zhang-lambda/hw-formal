@@ -377,13 +377,21 @@ uninitialized registers make `A.r = B.r` false at the start.
    **Conditional writes** (`miter/condw.py`): specialize the update at `w` and look for
    `ite(g, f, r)`. Then `r` is written only when `g` holds and otherwise keeps its uninitialized
    value. The consumers read it under `g` too (for example `ite(ret_V_117, sub_ln1345, 0)`).
-4. **Candidates and Houdini** (`miter/hou.py`): `2^(w+1) ≤ fsm → A.r = B.r` for each single-write
-   register; also `… → g_A = 1 → A.r = B.r` for each conditional write; and every threshold for
-   the every-cycle registers. Houdini keeps the inductive ones, and the smallest threshold per
-   register goes into the invariant. Each conjunct says what the schedule does: once a value has
-   been computed from equal operands in this run, the copies agree on it. Dropped candidates were
-   the unguarded forms of conditional writes, and registers whose difference is masked before
-   the output (6 in `example_95`).
+4. **Candidates and Houdini** (`miter/hou.py`): one threshold candidate per register,
+   `2^k ≤ fsm → A.r = B.r`. Each conditional write also gets `2^(w+1) ≤ fsm → g_A = 1 → A.r = B.r`.
+   `k` is the syntactic pass's threshold (`flow.py`, below) when it has one. Otherwise `k` is
+   `w+1` for a register written only in state `w`. For a register updated every cycle, `k` is one
+   past the largest threshold of the registers it reads. Houdini keeps the inductive ones. Each
+   conjunct says what the schedule does: once a value has been computed from equal operands in
+   this run, the copies agree on it. Dropped candidates were the unguarded forms of conditional
+   writes, and registers whose difference is masked before the output (6 in `example_95`).
+   - **Only one threshold per register.** Offering every threshold for the every-cycle registers
+     made `example_10`'s first query too hard for bitwuzla. So did `w+1` for registers that only
+     become equal later, because a sat query on these designs is much slower than an unsat one.
+   - **List candidates by threshold.** bitwuzla is very sensitive to assertion order. In register
+     order, the same (true) consecution query for `example_10` ran over 10 minutes without
+     finishing. Sorted by threshold, it takes about 20 s. Model production is requested only after
+     a sat answer.
    - `example_10` has no conditional writes, and a purely syntactic forward pass (`miter/flow.py`)
      was enough: constant-fold each update at `fsm = 2^s`, then check that it reads only shared
      states and registers already equal. That pass fails on 82 and 95 because of the conditional
@@ -392,7 +400,8 @@ uninitialized registers make `A.r = B.r` false at the start.
    `simp only [...]; bv_decide` lemmas check in Lean; for `example_10` this takes about 100 s.
    The multipliers in the step obligation were not a problem.
 
-`miter/run.sh NAME` runs steps 1–5.
+`miter/run.sh NAME` runs steps 1–5. It reproduces all three invariants, in about 1 / 0.5 / 6 minutes
+(`example_10` / `_82` / `_95`).
 
 ## 4. Tools
 
