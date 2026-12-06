@@ -15,8 +15,8 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 | Status | Count | Files |
 |---|---|---|
-| Proved | 10 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `pgm_protocol_8_prop6_func_interl` |
-| Unsolved | 29 | the rest of this page |
+| Proved | 11 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl` |
+| Unsolved | 28 | the rest of this page |
 
 ## Prior results for the proved benchmarks
 
@@ -29,6 +29,7 @@ records, checked against the HWMCC'19, '20, '24 and '25 result tables:
 | `dspfilters_fastfir_second_p10` | safe | HWMCC'20 bv track: `uns` from 9 of 10 solvers (abc, abc17, avr, avy, btormc, cosa2, nuxmv, pdtrav, pono) |
 | `rast_p17` | none | HWMCC'20: every solver timed out or returned unknown |
 | `rast_p20`, `fifo_p0`, `a16_p75` | none | not in the '19/'20/'24 tables; HWMCC'25 timeouts only |
+| `xepic_a12` | none known | HWMCC'25 timeouts; earlier tables not checked |
 | `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll` | true (expected) | sv-benchmarks `.yml` labels (below); individual SV-COMP tool results not checked |
 
 ## Expected verdicts (SV-COMP-derived files)
@@ -91,7 +92,7 @@ These come from the `.yml` task files in sv-benchmarks
   instead of skipping past it and wrapping.
 
   The generated `rast_*_sys` definition alone needs `set_option maxRecDepth 100000` at file
-  level. `smt2lean.py` (scratchpad) converts the invariant to Lean, including `extract` and
+  level. `tools/smt2lean.py` converts the invariant to Lean, including `extract` and
   `bvsle`.
 - **The design's own formal assertions (`dspfilters_fastfir_second_p10`):** the BTOR2 came
   from ZipCPU's `fastfir.v`. HWMCC made one assertion the `bad` and the others
@@ -141,6 +142,21 @@ These come from the `.yml` task files in sv-benchmarks
 
   108 candidates are inductive and imply safety. Lean checks the whole file in about 10 s.
   No model checker was used to produce the invariant. See METHODS.md §3.4.
+- **Reusing a proved sibling, plus a "quiet output" for a data property (`xepic_a12`):** the
+  same fetch buffer as `a16_p75` (states 0–213 match index for index; 95 of a16's conjuncts carry
+  over after renumbering the monitor), but the checked assertion is different: while the output
+  is valid and not accepted, the upper 16 bits of a 32-bit instruction must not change.
+  - The key conjunct compares last cycle's output (`s_861`) with `Q(328)`, the output the
+    *registers alone* present (the next-state term evaluated on the all-zero input). In Lean that
+    is a field of `xepic_a12_sys.next s qi`.
+  - The CTIs led to: just-allocated entries are fresh (and have no errors or requests unless a
+    branch, which forces `s_862 = 0`); the monitor's outstanding-request counter equals
+    Σ (req − rcv); the age order is transitive; requests are issued and answered in age order;
+    "done issuing" follows from the request count, start word, error bits and cacheability; words
+    requested but not yet received carry no error; a pending upper half implies an odd PC; a valid,
+    unaccepted output stays valid.
+  - A random simulator of the model screened candidates before each Houdini run.
+  - 251 conjuncts after minimization; Lean checks the file in about 37 s. See METHODS.md §3.4.
 - **The `valid`/`reset0` encoding:** SV-COMP models translated by CPAchecker use this
   encoding. The invariant shape is
   `(reset0 = 0 ∧ valid = 0) ∨ (reset0 = 1 ∧ (valid = 1 → disjunction over pc))`.
@@ -247,17 +263,6 @@ These come from the `.yml` task files in sv-benchmarks
 
 ## Hardware benchmarks
 
-### `xepic_a12` (2024/hkust/x-epic): 904 states
-
-- **Related:** the same family as `a16_p75` (proved, see "Methods that worked") and the solved
-  `a16_p89`.
-- **Possible approach:** reuse the `a16_p75` recipe:
-  - read the monitor registers (assertions turned into assumptions) and guard every
-    candidate with them;
-  - recover the buffer, queue or pointer structure from the next-state functions;
-  - refine role-based candidates one counterexample to induction (CTI) at a time with
-    `hlog.py` and `ctiq.py`.
-
 ### Miters: `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter` (2025/hkust): 541 / 440 / 576 states
 
 - **Design:** an equivalence check between two HLS-generated versions (`instance_A`,
@@ -328,7 +333,7 @@ These come from the `.yml` task files in sv-benchmarks
 
 ## Tooling notes
 
-All helper scripts are in the session scratchpad, not the repo:
+All helper scripts are in the repo's `tools/` directory; `tools/AGENTS.md` describes each one:
 
 - `apply.py`: re-translates a file fresh and inserts a proof template. Template lines of
   the form `--sub: .f=.«long name»` give short field aliases.

@@ -241,14 +241,14 @@ That makes projections out of the next-state literal reduce.
 
 ## Reproducing
 
-The scripts are currently in the session scratchpad, not in the repo:
+The scripts are in the repo's `tools/` directory (see `tools/AGENTS.md`):
 
 ```sh
 # model: a generated (unproved) btor2lean file
-GUARD=2 python3 houdini.py model.lean [extra_candidates.smt] > out.inv
-PAIRS=0 python3 houdini.py model.lean > out.inv                     # constants only (large designs)
-MINIMIZE=1 GUARD=2 python3 houdini.py model.lean extra.smt > out   # adds ---MIN--- section
-python3 inv2lean.py model.lean out.inv                              # prints the Lean `Inv` body
+GUARD=2 python3 tools/houdini.py model.lean [extra_candidates.smt] > out.inv
+PAIRS=0 python3 tools/houdini.py model.lean > out.inv                     # constants only (large designs)
+MINIMIZE=1 GUARD=2 python3 tools/houdini.py model.lean extra.smt > out   # adds ---MIN--- section
+python3 tools/inv2lean.py model.lean out.inv                              # prints the Lean `Inv` body
 ```
 
 Progress (`dropped k, n left`, `SAFE` or `NOT SUFFICIENT`) goes to stderr, and

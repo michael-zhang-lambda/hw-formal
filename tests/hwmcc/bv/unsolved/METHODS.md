@@ -199,6 +199,36 @@ goal is an invariant that is understood. The workflow:
    (`TransSys.Constraint` in the `simp only` sets, file-level `maxHeartbeats 0`), and the file
    checks in about 10 s.
 
+#### Reusing a sibling's invariant, and data properties (`xepic_a12`)
+
+`xepic_a12` has the same fetch buffer as `a16_p75`, plus a 64-bit data path: line fills from
+two tag-matched cache ports (`i_4`–`i_7`, a one-cycle lookup flagged by `s_77` for entry `s_78`),
+and 32-bit bus words (`i_13`, `i_14`) with a bypass to the output. Its assertion (`s_484`, with
+`s_483 ≡ 0`) says: if last cycle's output was valid and not accepted (`s_862`), and no error was
+seen since the last branch (`s_853`), then a 32-bit instruction's upper half equals last cycle's
+(`s_861`).
+
+1. **Reuse.** The a16 candidates were renumbered (a16 `s_484` → `s_853`, `s_476` → `s_484`, new
+   monitor bits) and 95 of them were still inductive.
+2. **Quiet output.** The property relates an input-dependent output to a register. The invariant
+   states instead that `s_861` equals what the registers present on the all-zero input
+   (`Q(t)` = helper `s_tN` with all inputs 0; `xa/hou.py` declares these as shared SMT
+   `define-fun`s). Then the CTIs are about why a real input could change the output (a late
+   line hit, a bypassed word, a misrouted response), and each one points to a missing design fact.
+3. **Simulation before SMT.** `xa/sim.py` compiles the SMT model to Python. `xa/simchk.py` runs
+   random traces with inputs biased toward tag hits and responses, resampling inputs that would
+   break the assumption monitors. It drops every candidate violated on a reachable state.
+   `xa/ctiat.py` replays Houdini until a given candidate drops and prints its CTI against the set
+   alive at that point.
+4. **Facts found from CTIs:** see UNSOLVED.md. The less obvious ones: the age matrix must be
+   *transitive* (a16 only needed antisymmetry); an error bit makes an entry "ready" for selection
+   but not "available", so allocation errors only occur on branch allocations; cacheable entries
+   fetch the whole line critical-word-first, so only non-cacheable entries have
+   `start + req ≤ 2`.
+5. **Lean.** `xa/tolean.py` writes `qi` (the all-zero `Input`), `Nq s := xepic_a12_sys.next s qi`
+   and the 251-conjunct `Inv`. With `Nq` and `qi` in the `simp only` sets, `bv_decide` checks all
+   three lemmas; the file checks in about 37 s.
+
 **General lessons:**
 - In HWMCC files built from SVA monitors, assumptions about inputs show up as monitor
   registers one cycle later, so the invariant must be guarded by them.
@@ -335,9 +365,9 @@ counterexample, which converts directly to `cex_inp`.
 - *Modified*: an existing tool changed in this session.
 - *New*: written in this session.
 
-Paths starting with `scratch/` are in the session scratchpad
-(`/private/tmp/claude-501/s/078843057691/scratchpad/`). **They are temporary and should be
-moved into the repo if they are to be kept** (for example to a `tools/` directory).
+All tools live in the repo's `tools/` directory (paths below are relative to it); `tools/AGENTS.md`
+describes each one and how to run it. Bare paths such as `xa/hou.py` elsewhere on this page are also
+relative to `tools/`.
 
 ### Translation and proof assembly
 
@@ -345,59 +375,62 @@ moved into the repo if they are to be kept** (for example to a `tools/` director
 |---|---|---|
 | `~/RustroverProjects/patronus/tools/btor2lean` | Existing | BTOR2 → Lean `TransSys`. |
 | `patronus-lean/src/lib.rs` (literal printing) | **Modified** | `baa` panics (`todo!()`) printing values wider than 128 bits in decimal. Literals wider than 128 bits are now printed in hex (`0x…#w`). This fixed 7 files (4 Flute ILA, 3 cv32e40x). Uncommitted. |
-| `scratch/apply.py` | New | Re-translates one benchmark from the CSV list, expands `--sub: .short=.«long field»` macros in a proof template, and inserts the proof. |
-| `scratch/insert_proof.py` | Existing | Replaces the generated `sorry` theorems with a proof block (`{N}` = system name). `--header:` lines go after `namespace`, for file-level `set_option`s. |
-| `scratch/check.sh` | New | Compiles a file and appends `#print axioms` for the top-level theorems. Reports error count, `sorry` count, theorems checked, and any `trace_safe_iff_safe` use. |
+| `tools/apply.py` | New | Re-translates one benchmark from the CSV list, expands `--sub: .short=.«long field»` macros in a proof template, and inserts the proof. |
+| `tools/insert_proof.py` | Existing | Replaces the generated `sorry` theorems with a proof block (`{N}` = system name). `--header:` lines go after `namespace`, for file-level `set_option`s. |
+| `tools/check.sh` | New | Compiles a file and appends `#print axioms` for the top-level theorems. Reports error count, `sorry` count, theorems checked, and any `trace_safe_iff_safe` use. |
 
 ### Invariant search (SMT)
 
 | Tool | Status | Purpose |
 |---|---|---|
-| `scratch/lean2smt.py` | Existing | Parses the generated Lean model into SMT-LIB terms: `s_k`, `n_k`, `i_k`, `bad`, `constraint`. Every SMT-based tool builds on it. |
-| `scratch/houdini.py` | Existing | Houdini over `S(k)` templates. Options: `PAIRS`, `GUARD`, `MINIMIZE`, plus an extra candidate file. Uses bitwuzla. It crashes with `(and true)` when every candidate is eliminated; that means no invariant was found. |
-| `scratch/inv2lean.py` | Existing | SMT candidates → Lean (equalities and implications only). |
-| `scratch/smt2lean.py` | New | SMT candidates → Lean `Inv`, also handling `extract`, `bvsle/bvule/bvslt/bvult`, `and` and `=>`. Reads the `---MIN---` section. |
-| `scratch/rast_cands.py` | New | Generates the design-aware candidates for `rast` (alignment, range, ordering, sample-in-box) from register roles. |
-| `scratch/a16/show.py` | New | Prints selected helper terms of a model with `concat` chains folded and small helpers inlined to a chosen depth. Used to read unnamed designs. |
-| `scratch/a16/gen.py` | New | The `a16_p75` fetch-buffer candidates (entries, age matrix, frontier, PC relation), guarded by the monitor bits. |
-| `scratch/a16/hlog.py` | New | Houdini that logs which candidates drop in each round, so the first wrong belief is visible. Writes `<cands>.surv`. |
-| `scratch/a16/ctiq.py` | New | For one candidate, finds a counterexample to induction (CTI) assuming the others and prints it as a per-entry table of buffer fields. |
-| `scratch/smt2lean2.py` | New | SMT → Lean with width inference (`concat`, `bvadd`, `zero_extend`, `not`, `#b` literals). |
-| `scratch/aig/btor2v.py` | New (not used for proofs) | BTOR2 → Verilog → (yosys) AIGER. It was written to try ABC `pdr` on `a16_p75`, which was then **dropped on purpose**: invariants for unsolved benchmarks must come from understanding the design. |
-| `scratch/dsp/gen.py` | New | Generates the `fastfir` candidates from the PHASE_TWO assertion (§3.5). |
-| `scratch/dsp/cti.py` | New | Prints a bad CTI under a Houdini result, showing the key registers and inputs. |
-| `scratch/dsp/sim.py` | New | Concrete step-by-step simulation with bitwuzla: fixed inputs, free abstract inputs solved for, the constraint enforced, `bad` checked at each step. If a step is infeasible, it bisects the flattened constraint to find the conflicting conjuncts. |
-| `scratch/dsp/gen_lean.py` | New | Writes the `fastfir` Lean proof (`def V`, `Inv`, the three lemmas). |
-| `scratch/smtq.py` | New | Ad-hoc SMT queries over a model, with `S{name}` and `N{name}` shorthands for current and next state. Used to check the semantics of the `pgm` encoding. |
+| `tools/lean2smt.py` | Existing | Parses the generated Lean model into SMT-LIB terms: `s_k`, `n_k`, `i_k`, `bad`, `constraint`. Every SMT-based tool builds on it. |
+| `tools/houdini.py` | Existing | Houdini over `S(k)` templates. Options: `PAIRS`, `GUARD`, `MINIMIZE`, plus an extra candidate file. Uses bitwuzla. It crashes with `(and true)` when every candidate is eliminated; that means no invariant was found. |
+| `tools/inv2lean.py` | Existing | SMT candidates → Lean (equalities and implications only). |
+| `tools/smt2lean.py` | New | SMT candidates → Lean `Inv`, also handling `extract`, `bvsle/bvule/bvslt/bvult`, `and` and `=>`. Reads the `---MIN---` section. |
+| `tools/rast_cands.py` | New | Generates the design-aware candidates for `rast` (alignment, range, ordering, sample-in-box) from register roles. |
+| `tools/a16/show.py` | New | Prints selected helper terms of a model with `concat` chains folded and small helpers inlined to a chosen depth. Used to read unnamed designs. |
+| `tools/a16/gen.py` | New | The `a16_p75` fetch-buffer candidates (entries, age matrix, frontier, PC relation), guarded by the monitor bits. |
+| `tools/a16/hlog.py` | New | Houdini that logs which candidates drop in each round, so the first wrong belief is visible. Writes `<cands>.surv`. |
+| `tools/a16/ctiq.py` | New | For one candidate, finds a counterexample to induction (CTI) assuming the others and prints it as a per-entry table of buffer fields. |
+| `tools/xa/hou.py`, `ctiat.py`, `cti.py` | New | Houdini with quiet-input helper copies `Q(N)`; CTI at drop time, printed per buffer entry (`xepic_a12`). |
+| `tools/xa/sim.py`, `simchk.py` | New | Python simulator over the SMT model; drops candidates violated on random reachable states. |
+| `tools/xa/gen.py`, `minimize.py`, `tolean.py` | New | `xepic_a12` candidates, unsat-core minimization, Lean `Inv` with `qi`/`Nq`. |
+| `tools/smt2lean2.py` | New | SMT → Lean with width inference (`concat`, `bvadd`, `zero_extend`, `not`, `#b` literals). |
+| `tools/aig/btor2v.py` | New (not used for proofs) | BTOR2 → Verilog → (yosys) AIGER. It was written to try ABC `pdr` on `a16_p75`, which was then **dropped on purpose**: invariants for unsolved benchmarks must come from understanding the design. |
+| `tools/dsp/gen.py` | New | Generates the `fastfir` candidates from the PHASE_TWO assertion (§3.5). |
+| `tools/dsp/cti.py` | New | Prints a bad CTI under a Houdini result, showing the key registers and inputs. |
+| `tools/dsp/sim.py` | New | Concrete step-by-step simulation with bitwuzla: fixed inputs, free abstract inputs solved for, the constraint enforced, `bad` checked at each step. If a step is infeasible, it bisects the flattened constraint to find the conflicting conjuncts. |
+| `tools/dsp/gen_lean.py` | New | Writes the `fastfir` Lean proof (`def V`, `Inv`, the three lemmas). |
+| `tools/smtq.py` | New | Ad-hoc SMT queries over a model, with `S{name}` and `N{name}` shorthands for current and next state. Used to check the semantics of the `pgm` encoding. |
 
 ### Explicit-state exploration
 
 | Tool | Status | Purpose |
 |---|---|---|
-| `scratch/pgm/btor2c.py` | New | Compiles a bit-vector-only BTOR2 model (widths ≤ 32) to C: `step`, `bad`, `init`, state widths and names. |
-| `scratch/pgm/bfs.c` | New | BFS over single-transition steps with a hash set of packed states and parent pointers (for counterexamples). Writes per-variable value statistics (`stats.txt`) and all states (`states.bin`). |
-| `scratch/pgm/mine.c` | New | Reads `states.bin` and writes each variable's observed value set and the observed value-pair table for every pair of non-constant variables (`pairs.txt`). |
-| `scratch/pgm/cegar.py` | New | The CTI-guided strengthening loop with mined lemmas (§3.6). Writes the final lemma list. Superseded by `cegar2.py`. |
-| `scratch/pgm/coi.py` | New | Cone of influence of `bad` over the SMT model (173 of 178 `pgm` states). |
-| `scratch/pgm/proj.c` | New | Server: given a CTI state, returns a small set of variables whose joint values occur in no reachable state (a blocking cube). |
-| `scratch/pgm/cegar2.py` | New | `cegar.py` plus cube blocking from `proj.c` instead of dropping lemmas. Logs to `cegar2.log` and saves lemmas every 20 rounds. |
-| `scratch/pgm/cols.py` | New | Loads `states.bin` column-wise and undoes the BEEM XOR encoding (decoded value per variable per reachable state). |
-| `scratch/pgm2/dsl.py` | New | Candidate DSL over decoded variable names: compiles each formula to SMT (stored XOR encoding) and to a Python check. `at(proc, loc)` decodes control locations. |
-| `scratch/pgm2/views.py` | New | The protocol invariant for `pgm` (lag, SPM timing, NAK window), stated over message slots with handshake-aware field views. |
-| `scratch/pgm2/helpers.py`, `ranges.py` | New | Well-formedness helpers (handshake coupling, in-progress fields, sequence bookkeeping) and observed per-variable ranges. |
-| `scratch/pgm2/prune.py` | New | Checks DSL candidates on (a sample of) the reachable states before any SMT call. |
-| `scratch/pgm2/run.sh`, `ctiat.sh`, `drops.py`, `ctiq.py` | New | Houdini driver; CTI for a candidate against the set alive when it dropped, printed in protocol terms; drop order. |
-| `scratch/pgm2/minimize.py` | New | Shrinks an inductive invariant by closing the safety unsat core under next-step unsat cores (bitwuzla). |
-| `scratch/pgm2/tolean.py` | New | Emits `Inv` in Lean from DSL candidates with decoded names (`s.v ^^^ k`). |
+| `tools/pgm/btor2c.py` | New | Compiles a bit-vector-only BTOR2 model (widths ≤ 32) to C: `step`, `bad`, `init`, state widths and names. |
+| `tools/pgm/bfs.c` | New | BFS over single-transition steps with a hash set of packed states and parent pointers (for counterexamples). Writes per-variable value statistics (`stats.txt`) and all states (`states.bin`). |
+| `tools/pgm/mine.c` | New | Reads `states.bin` and writes each variable's observed value set and the observed value-pair table for every pair of non-constant variables (`pairs.txt`). |
+| `tools/pgm/cegar.py` | New | The CTI-guided strengthening loop with mined lemmas (§3.6). Writes the final lemma list. Superseded by `cegar2.py`. |
+| `tools/pgm/coi.py` | New | Cone of influence of `bad` over the SMT model (173 of 178 `pgm` states). |
+| `tools/pgm/proj.c` | New | Server: given a CTI state, returns a small set of variables whose joint values occur in no reachable state (a blocking cube). |
+| `tools/pgm/cegar2.py` | New | `cegar.py` plus cube blocking from `proj.c` instead of dropping lemmas. Logs to `cegar2.log` and saves lemmas every 20 rounds. |
+| `tools/pgm/cols.py` | New | Loads `states.bin` column-wise and undoes the BEEM XOR encoding (decoded value per variable per reachable state). |
+| `tools/pgm2/dsl.py` | New | Candidate DSL over decoded variable names: compiles each formula to SMT (stored XOR encoding) and to a Python check. `at(proc, loc)` decodes control locations. |
+| `tools/pgm2/views.py` | New | The protocol invariant for `pgm` (lag, SPM timing, NAK window), stated over message slots with handshake-aware field views. |
+| `tools/pgm2/helpers.py`, `ranges.py` | New | Well-formedness helpers (handshake coupling, in-progress fields, sequence bookkeeping) and observed per-variable ranges. |
+| `tools/pgm2/prune.py` | New | Checks DSL candidates on (a sample of) the reachable states before any SMT call. |
+| `tools/pgm2/run.sh`, `ctiat.sh`, `drops.py`, `ctiq.py` | New | Houdini driver; CTI for a candidate against the set alive when it dropped, printed in protocol terms; drop order. |
+| `tools/pgm2/minimize.py` | New | Shrinks an inductive invariant by closing the safety unsat core under next-step unsat cores (bitwuzla). |
+| `tools/pgm2/tolean.py` | New | Emits `Inv` in Lean from DSL candidates with decoded names (`s.v ^^^ k`). |
 
 ### Model checking and triage
 
 | Tool | Status | Purpose |
 |---|---|---|
 | pono (`patronus-benchmarks/model_checkers/pono/build/pono`) | Existing | BMC and k-induction triage. |
-| `scratch/one.sh`, `scratch/run_pono.sh` | New | Run pono with a given engine, bound and timeout over the benchmark list, 3–5 in parallel. |
+| `tools/one.sh`, `tools/run_pono.sh` | New | Run pono with a given engine, bound and timeout over the benchmark list, 3–5 in parallel. |
 | bitwuzla | Existing | SMT solver behind Houdini, `smtq.py` and `cegar.py`. |
-| `scratch/wit2lean.py` | Existing | BTOR2 witness → `cex_o`/`cex_inp`. Not needed this session: no counterexample came from a model checker. |
+| `tools/wit2lean.py` | Existing | BTOR2 witness → `cex_o`/`cex_inp`. Not needed this session: no counterexample came from a model checker. |
 
 ### Lean tactics
 

@@ -1,0 +1,10 @@
+runs/
+__pycache__/
+*.surv
+*.at
+*.viol
+*.ok
+*.min
+*.hlog
+last.mdl
+!a16/cands.txt.surv
