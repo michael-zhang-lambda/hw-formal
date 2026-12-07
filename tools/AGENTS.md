@@ -189,6 +189,24 @@ design has ordinary registers.
 | `inv_add.txt`, `inv_sub.txt`, `map_add.json`, `map_sub.json` | The final 451-conjunct ADD/SUB invariants and their maps. |
 | `map.json`, `c_flags.txt`, `inv.txt` | `ILA.xk` / recorder / `arr[k]` map; wrapper-flag pair candidates; the final 287-conjunct invariant. |
 
+### `rc/`: `ILA_Ridecore_JAL_problem` (unsolved; findings in `tests/hwmcc/bv/unsolved/RIDECORE.md`)
+Scripts read `m.btor2` and `m.lean` in the current directory; run with `PYTHONPATH=tools/rc`
+(`bt.py` is a copy of `cv/bt.py`; `pm.py` also loads `lean2smt` from `tools/`). Candidates use
+`S(id)` (state, BTOR2 node id). Nothing here has produced a proof yet.
+| Tool | Purpose |
+|---|---|
+| `bt.py`, `fold.py`, `sim.py`, `sev.py`, `pm.py`, `btsmt.py` | BTOR2 parser and printer; folded node printer; BTOR2 → Python step function; SMT candidate evaluator on concrete states (with `rotate_left`); SMT model with post-state copy; BTOR2 nodes as SMT `define-fun`s (`B(id)`). |
+| `drv.py`, `rsim.py` | Instruction encoders and a fixed-program driver; random legal-program runs (`SEEDS STEPS CANDS` → `CANDS.sim`, candidates true in every visited state). |
+| `phou_rc.py` | Houdini for `Inv := (∃ i, Constraint) → Core` (assumes `cons_pre` and `cons_post`); writes `CANDS.drops` (`step R<TAB>cand`) and `CANDS.surv`. `phou.py` is the plain variant. |
+| `ctir.py`, `cti.py`, `sdrops.py` | `CANDS DROPS ROUND 'TARGET' names…`: CTI against the candidates alive before round `ROUND`; single-file CTI; first structural drops, skipping mined and known-false forms. |
+| `gen_rc.py` | JAL stage candidates (IF/ID/dispatch/commit vs the ILA spec through the recorders). Also exports the SMT helpers the other generators import. |
+| `gen_ctl.py`, `gen_spec.py`, `gen_spec2.py`, `gen_spec4.py`, `gen_mpft.py` | Tag holders vs the rename window; speculation kill/age facts; tag rotations; decode-stage branches; mpft interval structure. |
+| `bits.py`, `bits_id.py`, `bits_id2.py` | Mine 2-literal clauses over narrow fields, and decode-slot clauses guarded by slot validity, from simulation. |
+| `cex.py`, `ok.py` | Directed runs: squashed wrong-path JAL with tag reuse (reaches `bad` only through constraint failures); a correctly predicted JAL. |
+| `search_full.py`, `search_full2.py`, `craft*.py`, `fullbr*.py`, `grid.py` | Searches for the full-window youngest-branch misprediction (RIDECORE.md §4); none has hit it. |
+| `pmin.py` | Unsat-core closure minimization (copy of `pic/pmin.py`). |
+| `cands/` | Simulation-filtered candidate sets: `ring1`, `ord1`, `oh1`, `mpft1`, `mpft2`, `spec2`–`spec4`, `ctlS`, `bid2s`. |
+
 ## Typical workflow for a new safe benchmark
 
 1. `xa/dump.py MODEL.lean` (or `a16/show.py`) to read `bad`, the constraint and the next-state
