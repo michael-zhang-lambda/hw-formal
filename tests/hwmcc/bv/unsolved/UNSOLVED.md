@@ -15,8 +15,8 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 | Status | Count | Files |
 |---|---|---|
-| Proved | 16 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl`, `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter`, `yosyshq_appnote_123_cv32e40x_p530`, `ILA_Piccolo_BGEU_problem` |
-| Unsolved | 23 | the rest of this page |
+| Proved | 18 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl`, `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter`, `yosyshq_appnote_123_cv32e40x_p530`, `ILA_Piccolo_{BGEU,ADD,SUB}_problem` |
+| Unsolved | 21 | the rest of this page |
 
 ## Prior results for the proved benchmarks
 
@@ -31,7 +31,7 @@ records, checked against the HWMCC'19, '20, '24 and '25 result tables:
 | `rast_p20`, `fifo_p0`, `a16_p75` | none | not in the '19/'20/'24 tables; HWMCC'25 timeouts only |
 | `xepic_a12` | none known | HWMCC'25 timeouts; earlier tables not checked |
 | `yosyshq_appnote_123_cv32e40x_p530` | none known | HWMCC'25 timeouts; earlier tables not checked |
-| `ILA_Piccolo_BGEU_problem` | none known | HWMCC'25 timeouts; pono `bmc -k 60` found nothing (§3.7 of METHODS.md); earlier tables not checked |
+| `ILA_Piccolo_{BGEU,ADD,SUB}_problem` | none known | HWMCC'25 timeouts; for BGEU, pono `bmc -k 60` found nothing (§3.7 of METHODS.md); earlier tables not checked |
 | `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter` | none | only in the HWMCC'25 tables, where every configuration returned none or unknown |
 | `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll` | true (expected) | sv-benchmarks `.yml` labels (below); individual SV-COMP tool results not checked |
 
@@ -189,6 +189,12 @@ These come from the `.yml` task files in sv-benchmarks
   which keeps the chain short. The other 246 conjuncts are control facts (e.g. branch in stage
   2 or 3 ⇒ CPU running) found by Houdini over pairwise clauses filtered with random simulation.
   287 conjuncts; Lean checks the file in about 2 minutes. See METHODS.md §3.10, `tools/pic/`.
+  **ADD/SUB** reuse it: the RTL is identical node for node, the wrapper has the same shape, so the
+  BGEU control facts are translated by role (`pic/rolemap.py`, `pic/xlate.py`) and only the core
+  changes (`pic/gen_alu.py`): in stage 2/3, `ILA.xk` is the recorder except
+  `ILA.x[rd] = rec[rs1] op rec[rs2]`; the stage-2 result is `op` on the stage-3-bypassed register
+  file, the stage-3 result is `op` on the register file; after retirement `ILA.xk = arr[k]`.
+  451 conjuncts each, about 2.5 minutes in Lean.
 - **A core's own RTL, read from the source, for an SVA property (`yosyshq_appnote_123_cv32e40x_p530`):**
   the property is the cv32e40x sequencer assertion `a_max_seq_len_pop`
   (`valid_i && seq_instr == POP |-> instr_cnt_q < 14`). The BTOR2 is a yosys `clk2fflogic`
@@ -318,7 +324,6 @@ These come from the `.yml` task files in sv-benchmarks
 | File | States | Inputs |
 |---|---|---|
 | `ILA_Flute_BGEU_problem`, `ILA_Flute_BLT_problem`, `ILA_Flute_SRAI_problem`, `ILA_Flute_XORI_sanity` | 2,568 | 221 |
-| `ILA_Piccolo_ADD_problem`, `ILA_Piccolo_SUB_problem` (BGEU is proved, see below) | 365 | 148 |
 | `ILA_Ridecore_JAL_problem` | 1,241 | 381 |
 
 - **Design:** an instruction-level-abstraction (ILA) refinement check that a RISC-V core
@@ -329,11 +334,9 @@ These come from the `.yml` task files in sv-benchmarks
   instructions, register-file consistency and the commit point. The Lean files are
   0.6–2.3 MB, and a single `bv_decide` call on the full transition relation is probably
   intractable.
-- **`ILA_Piccolo_BGEU_problem` is proved** (METHODS.md §3.10, tools in `tools/pic/`). The
-  same recipe should carry over to Piccolo ADD/SUB (same wrapper, same core): regenerate
-  `map.json`, change the core facts in `pic/gen.py` to the instruction's spec, rerun the
-  simulation filter and Houdini. ADD/SUB write `rd`, so the core must also relate the stage-2/3
-  result to the recorder of `rd`. Flute is the 5-stage version of the same CPU family (2.2 MB).
+- **The three Piccolo benchmarks (BGEU, ADD, SUB) are proved** and no longer counted here
+  (METHODS.md §3.10, tools in `tools/pic/`). Flute is the 5-stage version of the same CPU family
+  (2.2 MB); the Piccolo recipe is the starting point for it.
 - **Possible approach:**
   - Follow the ILA methodology: write refinement maps and per-stage invariants ("the stage-k
     valid bit implies its contents match the spec"), as in the solved

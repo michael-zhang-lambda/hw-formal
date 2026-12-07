@@ -3,8 +3,12 @@
 import HwFormal.TransSys
 import HwFormal.Trace
 import HwFormal.BVArray
+import Std.Tactic.BVDecide
 
 namespace ILA_Piccolo_ADD_problem
+
+ set_option maxRecDepth 100000
+ set_option maxHeartbeats 0
 
 structure State.«$Chunk0» where
   «RTL.gpr_regfile.regfile.arr[0]» : BitVec 32
@@ -3202,8 +3206,497 @@ def ILA_Piccolo_ADD_problem_sys : TransSys State Input State := {
   )
 }
 
-theorem ILA_Piccolo_ADD_problem_safe : ILA_Piccolo_ADD_problem_sys.safe := by sorry
+/-! Invariant for the Piccolo ADD/SUB refinement check (see METHODS.md §3.10).
+The wrapper records the register file when the instruction reaches stage 3 (prophecy values for
+`ILA.x1..x31` at issue) and checks `ILA.xk = arr[k]` for every k one cycle after retirement. The
+core conjuncts say: while the instruction is in stage 2 or 3, `ILA.xk` is the recorded value except
+`ILA.x[rd] = rec[rs1] op rec[rs2]`; the stage-2 result is the operation on the stage-3-bypassed
+register file and the stage-3 result is the operation on the register file; in stage 3 the recorders
+equal the register file once pinned; after retirement `ILA.xk = arr[k]`. The rest are
+pipeline/control facts that make this inductive. -/
+def sel0 (s : State) (r : BitVec 5) : BitVec 32 :=
+  (if r = 31#5 then s.«__auxvar26__recorder» else (if r = 30#5 then s.«__auxvar25__recorder» else (if r = 29#5 then s.«__auxvar23__recorder» else (if r = 28#5 then s.«__auxvar22__recorder» else (if r = 27#5 then s.«__auxvar21__recorder» else (if r = 26#5 then s.«__auxvar20__recorder» else (if r = 25#5 then s.«__auxvar19__recorder» else (if r = 24#5 then s.«__auxvar18__recorder» else (if r = 23#5 then s.«__auxvar17__recorder» else (if r = 22#5 then s.«__auxvar16__recorder» else (if r = 21#5 then s.«__auxvar15__recorder» else (if r = 20#5 then s.«__auxvar14__recorder» else (if r = 19#5 then s.«__auxvar12__recorder» else (if r = 18#5 then s.«__auxvar11__recorder» else (if r = 17#5 then s.«__auxvar10__recorder» else (if r = 16#5 then s.«__auxvar9__recorder» else (if r = 15#5 then s.«__auxvar8__recorder» else (if r = 14#5 then s.«__auxvar7__recorder» else (if r = 13#5 then s.«__auxvar6__recorder» else (if r = 12#5 then s.«__auxvar5__recorder» else (if r = 11#5 then s.«__auxvar4__recorder» else (if r = 10#5 then s.«__auxvar3__recorder» else (if r = 9#5 then s.«__auxvar32__recorder» else (if r = 8#5 then s.«__auxvar31__recorder» else (if r = 7#5 then s.«__auxvar30__recorder» else (if r = 6#5 then s.«__auxvar29__recorder» else (if r = 5#5 then s.«__auxvar28__recorder» else (if r = 4#5 then s.«__auxvar27__recorder» else (if r = 3#5 then s.«__auxvar24__recorder» else (if r = 2#5 then s.«__auxvar13__recorder» else (if r = 1#5 then s.«__auxvar2__recorder» else 0#32)))))))))))))))))))))))))))))))
 
-theorem ILA_Piccolo_ADD_problem_trace_safe : trace_safe ILA_Piccolo_ADD_problem_sys := by sorry
+def sel1 (s : State) (r : BitVec 5) : BitVec 32 :=
+  (if r = 31#5 then s.«RTL.gpr_regfile.regfile.arr[31]» else (if r = 30#5 then s.«RTL.gpr_regfile.regfile.arr[30]» else (if r = 29#5 then s.«RTL.gpr_regfile.regfile.arr[29]» else (if r = 28#5 then s.«RTL.gpr_regfile.regfile.arr[28]» else (if r = 27#5 then s.«RTL.gpr_regfile.regfile.arr[27]» else (if r = 26#5 then s.«RTL.gpr_regfile.regfile.arr[26]» else (if r = 25#5 then s.«RTL.gpr_regfile.regfile.arr[25]» else (if r = 24#5 then s.«RTL.gpr_regfile.regfile.arr[24]» else (if r = 23#5 then s.«RTL.gpr_regfile.regfile.arr[23]» else (if r = 22#5 then s.«RTL.gpr_regfile.regfile.arr[22]» else (if r = 21#5 then s.«RTL.gpr_regfile.regfile.arr[21]» else (if r = 20#5 then s.«RTL.gpr_regfile.regfile.arr[20]» else (if r = 19#5 then s.«RTL.gpr_regfile.regfile.arr[19]» else (if r = 18#5 then s.«RTL.gpr_regfile.regfile.arr[18]» else (if r = 17#5 then s.«RTL.gpr_regfile.regfile.arr[17]» else (if r = 16#5 then s.«RTL.gpr_regfile.regfile.arr[16]» else (if r = 15#5 then s.«RTL.gpr_regfile.regfile.arr[15]» else (if r = 14#5 then s.«RTL.gpr_regfile.regfile.arr[14]» else (if r = 13#5 then s.«RTL.gpr_regfile.regfile.arr[13]» else (if r = 12#5 then s.«RTL.gpr_regfile.regfile.arr[12]» else (if r = 11#5 then s.«RTL.gpr_regfile.regfile.arr[11]» else (if r = 10#5 then s.«RTL.gpr_regfile.regfile.arr[10]» else (if r = 9#5 then s.«RTL.gpr_regfile.regfile.arr[9]» else (if r = 8#5 then s.«RTL.gpr_regfile.regfile.arr[8]» else (if r = 7#5 then s.«RTL.gpr_regfile.regfile.arr[7]» else (if r = 6#5 then s.«RTL.gpr_regfile.regfile.arr[6]» else (if r = 5#5 then s.«RTL.gpr_regfile.regfile.arr[5]» else (if r = 4#5 then s.«RTL.gpr_regfile.regfile.arr[4]» else (if r = 3#5 then s.«RTL.gpr_regfile.regfile.arr[3]» else (if r = 2#5 then s.«RTL.gpr_regfile.regfile.arr[2]» else (if r = 1#5 then s.«RTL.gpr_regfile.regfile.arr[1]» else 0#32)))))))))))))))))))))))))))))))
+
+def Core (s : State) : Prop :=
+  ((s.«monitor_s1_already» = (1#1 : BitVec 1)) → (s.«mem_req_en» = (0#1 : BitVec 1))) ∧
+  ((s.«monitor_s4» = (1#1 : BitVec 1)) → (s.«monitor_s1_already» = (1#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) → (s.«__ILA_SO_load_en» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) → (s.«__ILA_SO_store_en» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage2_rg_full» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (0#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (0#4 : BitVec 4))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → ¬(s.«RTL.rg_state» = (1#4 : BitVec 4))) ∧
+  ((s.«RTL.stage2_rg_full» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (1#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (1#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (4#4 : BitVec 4))) ∧
+  ((s.«RTL.stage2_rg_full» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (5#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (5#4 : BitVec 4))) ∧
+  ((s.«RTL.stage2_rg_full» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (6#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (6#4 : BitVec 4))) ∧
+  ((s.«RTL.stage2_rg_full» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (7#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (7#4 : BitVec 4))) ∧
+  ((s.«RTL.stage2_rg_full» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (8#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (8#4 : BitVec 4))) ∧
+  ((s.«RTL.stage2_rg_full» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (9#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (9#4 : BitVec 4))) ∧
+  ((s.«RTL.stage2_rg_full» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (10#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (10#4 : BitVec 4))) ∧
+  ((s.«RTL.stage2_rg_full» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (12#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ¬(s.«RTL.rg_state» = (12#4 : BitVec 4))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«RTL.rg_state» = (3#4 : BitVec 4))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«monitor_s2» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«monitor_s2» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«monitor_s3» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«monitor_s3» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar1__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar1__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar16__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar16__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar17__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar17__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar18__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar18__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar19__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar19__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar20__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar20__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar21__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar21__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar22__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar22__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar23__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar23__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar24__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar24__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar25__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar25__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar26__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar26__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar27__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar27__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar28__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar28__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar29__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar29__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar2__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar2__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar30__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar30__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar31__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar31__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar32__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar32__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar3__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar3__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar4__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar4__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar5__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar5__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar6__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar6__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar7__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar7__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar8__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar8__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar9__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar9__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar10__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar10__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar11__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar11__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar12__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar12__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar13__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar13__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar14__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar14__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«ILA.__START__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar15__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) ∨ (s.«__auxvar15__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ((s.«monitor_s4» = (0#1 : BitVec 1)) ∨ (s.«__auxvar1__recorder_sn_condmet» = (1#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (0#1 : BitVec 1)) ∨ (s.«ILA.__START__» = (0#1 : BitVec 1))) ∧
+  ((s.«__ENDED__» = (0#1 : BitVec 1)) ∨ (s.«__auxvar1__recorder_sn_condmet» = (1#1 : BitVec 1))) ∧
+  ((s.«monitor_s3» = (0#1 : BitVec 1)) ∨ (s.«monitor_s1_already» = (1#1 : BitVec 1))) ∧
+  ((s.«monitor_s3» = (0#1 : BitVec 1)) ∨ (s.«__auxvar1__recorder_sn_condmet» = (1#1 : BitVec 1))) ∧
+  ((s.«monitor_s2» = (0#1 : BitVec 1)) ∨ (s.«monitor_s1_already» = (1#1 : BitVec 1))) ∧
+  ((s.«mem_req_en» = (0#1 : BitVec 1)) ∨ (s.«__auxvar34__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  ¬(s.«RTL.rg_state» = (11#4 : BitVec 4)) ∧
+  ¬(s.«RTL.gpr_regfile.rg_state» = (3#2 : BitVec 2)) ∧
+  (s.«RTL.csr_regfile.csr_mip.rg_meip» = (0#1 : BitVec 1)) ∧
+  (s.«RTL.csr_regfile.csr_mip.rg_msip» = (0#1 : BitVec 1)) ∧
+  (s.«RTL.csr_regfile.csr_mip.rg_mtip» = (0#1 : BitVec 1)) ∧
+  (s.«RTL.csr_regfile.csr_mip.rg_seip» = (0#1 : BitVec 1)) ∧
+  (s.«RTL.csr_regfile.csr_mip.rg_ssip» = (0#1 : BitVec 1)) ∧
+  (s.«RTL.csr_regfile.csr_mip.rg_stip» = (0#1 : BitVec 1)) ∧
+  (s.«RTL.csr_regfile.csr_mip.rg_ueip» = (0#1 : BitVec 1)) ∧
+  (s.«RTL.csr_regfile.csr_mip.rg_usip» = (0#1 : BitVec 1)) ∧
+  (s.«RTL.csr_regfile.csr_mip.rg_utip» = (0#1 : BitVec 1)) ∧
+  (s.«RTL.csr_regfile.nmi_pending» = (0#1 : BitVec 1)) ∧
+  (s.«RTL.gpr_regfile.f_reset_rsps_FULL_N» = (1#1 : BitVec 1)) ∧
+  (s.«RTL.csr_regfile.f_reset_rsps_FULL_N» = (1#1 : BitVec 1)) ∧
+  (s.«RTL.stage1_f_reset_reqs.FULL_N» = (1#1 : BitVec 1)) ∧
+  (s.«RTL.stage2_f_reset_reqs.FULL_N» = (1#1 : BitVec 1)) ∧
+  (s.«RTL.stage3_f_reset_reqs.FULL_N» = (1#1 : BitVec 1)) ∧
+  (s.«RTL.stage3_f_reset_rsps.FULL_N» = (1#1 : BitVec 1)) ∧
+  (s.«RTL.stage2_f_reset_rsps.FULL_N» = (1#1 : BitVec 1)) ∧
+  (s.«RTL.stage1_f_reset_rsps.FULL_N» = (1#1 : BitVec 1)) ∧
+  (s.«RTL.near_mem.f_reset_rsps_FULL_N» = (1#1 : BitVec 1)) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (0#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.near_mem.rg_state» = (2#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (0#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (0#2 : BitVec 2))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.near_mem.rg_state» = (2#2 : BitVec 2))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (1#4 : BitVec 4)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (0#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.near_mem.rg_state» = (2#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.RTL__DOT__stage1_rg_full» = (1#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (3#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (0#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.near_mem.rg_state» = (2#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (4#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (0#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.near_mem.rg_state» = (2#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.RTL__DOT__stage1_rg_full» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (5#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (0#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.near_mem.rg_state» = (2#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.csr_regfile.rg_state» = (1#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (7#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (0#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ ¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.near_mem.rg_state» = (2#2 : BitVec 2))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.RTL__DOT__stage1_rg_full» = (1#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.rg_state» = (9#4 : BitVec 4)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.near_mem.rg_state» = (0#2 : BitVec 2)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1))) ∧
+  (¬(s.«RTL.near_mem.rg_state» = (0#2 : BitVec 2)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.near_mem.rg_state» = (0#2 : BitVec 2)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1))) ∧
+  (¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2)) ∨ ¬(s.«RTL.gpr_regfile.rg_state» = (0#2 : BitVec 2))) ∧
+  (¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1))) ∧
+  (¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2)) ∨ (s.«RTL.csr_regfile.rg_state» = (1#1 : BitVec 1))) ∧
+  (¬(s.«RTL.near_mem.rg_state» = (1#2 : BitVec 2)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1))) ∧
+  ((s.«RTL.near_mem.rg_state» = (2#2 : BitVec 2)) ∨ (s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1))) ∧
+  ((s.«RTL.near_mem.rg_state» = (2#2 : BitVec 2)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.near_mem.rg_state» = (2#2 : BitVec 2)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1))) ∧
+  ((s.«RTL.gpr_regfile.rg_state» = (0#2 : BitVec 2)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.gpr_regfile.rg_state» = (0#2 : BitVec 2)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.gpr_regfile.rg_state» = (0#2 : BitVec 2)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.gpr_regfile.rg_state» = (0#2 : BitVec 2)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.gpr_regfile.rg_state» = (0#2 : BitVec 2)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.gpr_regfile.rg_state» = (0#2 : BitVec 2)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.gpr_regfile.rg_state» = (1#2 : BitVec 2)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.gpr_regfile.rg_state» = (1#2 : BitVec 2)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.gpr_regfile.rg_state» = (1#2 : BitVec 2)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.gpr_regfile.rg_state» = (1#2 : BitVec 2)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  (¬(s.«RTL.gpr_regfile.rg_state» = (1#2 : BitVec 2)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.gpr_regfile.rg_state» = (2#2 : BitVec 2)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.gpr_regfile.rg_state» = (2#2 : BitVec 2)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.RTL__DOT__stage1_rg_full» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.RTL__DOT__stage1_rg_full» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.RTL__DOT__stage1_rg_full» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.RTL__DOT__stage1_rg_full» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.gpr_regfile.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1))) ∧
+  ((s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.csr_regfile.rg_state» = (1#1 : BitVec 1))) ∧
+  ((s.«RTL.near_mem.f_reset_rsps_EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.rg_state» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.rg_state» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.rg_state» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.rg_state» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.csr_regfile.f_reset_rsps_EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (1#1 : BitVec 1))) ∧
+  ((s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage1_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (1#1 : BitVec 1))) ∧
+  ((s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage2_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage3_f_reset_rsps.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (1#1 : BitVec 1))) ∧
+  ((s.«RTL.stage3_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (1#1 : BitVec 1))) ∧
+  ((s.«RTL.stage2_rg_resetting» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (1#1 : BitVec 1)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage1_f_reset_reqs.EMPTY_N» = (1#1 : BitVec 1))) ∧
+  ((s.«monitor_s2» = (0#1 : BitVec 1)) ∨ (s.«RTL.rg_state» = (3#4 : BitVec 4))) ∧
+  ((s.«monitor_s2» = (0#1 : BitVec 1)) ∨ (s.«RTL.RTL__DOT__stage1_rg_full» = (1#1 : BitVec 1))) ∧
+  ((s.«monitor_s2» = (0#1 : BitVec 1)) ∨ (s.«RTL.stage2_f_reset_reqs.EMPTY_N» = (0#1 : BitVec 1))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«RTL.stage2_rg_full» = (1#1 : BitVec 1))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«RTL.stage3_rg_full» = (1#1 : BitVec 1))) ∧
+  ((s.«__STARTED__» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x0» = (0#32 : BitVec 32))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x1» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (1#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar2__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x1» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (1#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar2__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar2__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar2__recorder» = s.«RTL.gpr_regfile.regfile.arr[1]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar2__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x1» = s.«RTL.gpr_regfile.regfile.arr[1]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x2» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (2#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar13__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x2» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (2#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar13__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar13__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar13__recorder» = s.«RTL.gpr_regfile.regfile.arr[2]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar13__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x2» = s.«RTL.gpr_regfile.regfile.arr[2]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x3» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (3#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar24__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x3» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (3#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar24__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar24__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar24__recorder» = s.«RTL.gpr_regfile.regfile.arr[3]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar24__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x3» = s.«RTL.gpr_regfile.regfile.arr[3]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x4» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (4#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar27__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x4» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (4#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar27__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar27__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar27__recorder» = s.«RTL.gpr_regfile.regfile.arr[4]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar27__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x4» = s.«RTL.gpr_regfile.regfile.arr[4]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x5» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (5#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar28__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x5» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (5#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar28__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar28__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar28__recorder» = s.«RTL.gpr_regfile.regfile.arr[5]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar28__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x5» = s.«RTL.gpr_regfile.regfile.arr[5]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x6» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (6#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar29__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x6» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (6#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar29__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar29__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar29__recorder» = s.«RTL.gpr_regfile.regfile.arr[6]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar29__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x6» = s.«RTL.gpr_regfile.regfile.arr[6]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x7» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (7#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar30__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x7» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (7#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar30__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar30__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar30__recorder» = s.«RTL.gpr_regfile.regfile.arr[7]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar30__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x7» = s.«RTL.gpr_regfile.regfile.arr[7]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x8» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (8#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar31__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x8» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (8#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar31__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar31__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar31__recorder» = s.«RTL.gpr_regfile.regfile.arr[8]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar31__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x8» = s.«RTL.gpr_regfile.regfile.arr[8]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x9» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (9#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar32__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x9» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (9#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar32__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar32__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar32__recorder» = s.«RTL.gpr_regfile.regfile.arr[9]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar32__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x9» = s.«RTL.gpr_regfile.regfile.arr[9]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x10» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (10#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar3__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x10» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (10#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar3__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar3__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar3__recorder» = s.«RTL.gpr_regfile.regfile.arr[10]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar3__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x10» = s.«RTL.gpr_regfile.regfile.arr[10]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x11» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (11#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar4__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x11» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (11#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar4__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar4__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar4__recorder» = s.«RTL.gpr_regfile.regfile.arr[11]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar4__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x11» = s.«RTL.gpr_regfile.regfile.arr[11]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x12» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (12#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar5__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x12» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (12#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar5__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar5__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar5__recorder» = s.«RTL.gpr_regfile.regfile.arr[12]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar5__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x12» = s.«RTL.gpr_regfile.regfile.arr[12]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x13» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (13#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar6__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x13» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (13#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar6__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar6__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar6__recorder» = s.«RTL.gpr_regfile.regfile.arr[13]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar6__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x13» = s.«RTL.gpr_regfile.regfile.arr[13]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x14» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (14#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar7__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x14» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (14#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar7__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar7__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar7__recorder» = s.«RTL.gpr_regfile.regfile.arr[14]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar7__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x14» = s.«RTL.gpr_regfile.regfile.arr[14]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x15» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (15#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar8__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x15» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (15#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar8__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar8__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar8__recorder» = s.«RTL.gpr_regfile.regfile.arr[15]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar8__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x15» = s.«RTL.gpr_regfile.regfile.arr[15]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x16» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (16#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar9__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x16» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (16#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar9__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar9__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar9__recorder» = s.«RTL.gpr_regfile.regfile.arr[16]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar9__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x16» = s.«RTL.gpr_regfile.regfile.arr[16]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x17» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (17#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar10__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x17» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (17#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar10__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar10__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar10__recorder» = s.«RTL.gpr_regfile.regfile.arr[17]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar10__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x17» = s.«RTL.gpr_regfile.regfile.arr[17]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x18» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (18#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar11__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x18» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (18#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar11__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar11__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar11__recorder» = s.«RTL.gpr_regfile.regfile.arr[18]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar11__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x18» = s.«RTL.gpr_regfile.regfile.arr[18]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x19» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (19#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar12__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x19» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (19#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar12__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar12__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar12__recorder» = s.«RTL.gpr_regfile.regfile.arr[19]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar12__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x19» = s.«RTL.gpr_regfile.regfile.arr[19]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x20» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (20#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar14__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x20» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (20#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar14__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar14__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar14__recorder» = s.«RTL.gpr_regfile.regfile.arr[20]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar14__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x20» = s.«RTL.gpr_regfile.regfile.arr[20]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x21» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (21#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar15__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x21» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (21#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar15__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar15__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar15__recorder» = s.«RTL.gpr_regfile.regfile.arr[21]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar15__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x21» = s.«RTL.gpr_regfile.regfile.arr[21]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x22» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (22#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar16__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x22» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (22#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar16__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar16__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar16__recorder» = s.«RTL.gpr_regfile.regfile.arr[22]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar16__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x22» = s.«RTL.gpr_regfile.regfile.arr[22]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x23» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (23#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar17__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x23» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (23#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar17__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar17__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar17__recorder» = s.«RTL.gpr_regfile.regfile.arr[23]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar17__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x23» = s.«RTL.gpr_regfile.regfile.arr[23]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x24» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (24#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar18__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x24» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (24#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar18__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar18__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar18__recorder» = s.«RTL.gpr_regfile.regfile.arr[24]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar18__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x24» = s.«RTL.gpr_regfile.regfile.arr[24]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x25» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (25#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar19__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x25» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (25#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar19__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar19__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar19__recorder» = s.«RTL.gpr_regfile.regfile.arr[25]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar19__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x25» = s.«RTL.gpr_regfile.regfile.arr[25]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x26» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (26#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar20__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x26» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (26#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar20__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar20__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar20__recorder» = s.«RTL.gpr_regfile.regfile.arr[26]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar20__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x26» = s.«RTL.gpr_regfile.regfile.arr[26]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x27» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (27#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar21__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x27» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (27#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar21__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar21__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar21__recorder» = s.«RTL.gpr_regfile.regfile.arr[27]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar21__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x27» = s.«RTL.gpr_regfile.regfile.arr[27]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x28» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (28#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar22__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x28» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (28#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar22__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar22__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar22__recorder» = s.«RTL.gpr_regfile.regfile.arr[28]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar22__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x28» = s.«RTL.gpr_regfile.regfile.arr[28]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x29» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (29#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar23__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x29» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (29#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar23__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar23__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar23__recorder» = s.«RTL.gpr_regfile.regfile.arr[29]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar23__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x29» = s.«RTL.gpr_regfile.regfile.arr[29]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x30» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (30#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar25__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x30» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (30#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar25__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar25__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar25__recorder» = s.«RTL.gpr_regfile.regfile.arr[30]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar25__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x30» = s.«RTL.gpr_regfile.regfile.arr[30]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__ILA_SO_x31» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (31#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) else s.«__auxvar26__recorder»))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → (s.«__ILA_SO_x31» = (if ((BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5) = (31#5 : BitVec 5)) then ((sel0 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel0 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) else s.«__auxvar26__recorder»))) ∧
+  ((((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) ∧ (s.«__auxvar26__recorder_sn_condmet» = (1#1 : BitVec 1))) → (s.«__auxvar26__recorder» = s.«RTL.gpr_regfile.regfile.arr[31]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → (s.«__auxvar26__recorder_sn_condmet» = (0#1 : BitVec 1))) ∧
+  (((s.«monitor_s4» = (1#1 : BitVec 1)) ∧ (s.«__auxvar0__delay» = (0#1 : BitVec 1)) ∧ (s.«__STARTED__» = (1#1 : BitVec 1))) → (s.«__ILA_SO_x31» = s.«RTL.gpr_regfile.regfile.arr[31]»)) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ((BitVec.extractLsb 102 101 s.«RTL.stage2_rg_stage2» : BitVec 2) = (0#2 : BitVec 2))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ((BitVec.extractLsb 63 32 s.«RTL.stage2_rg_stage2» : BitVec 32) = ((if ((s.«RTL.stage3_rg_full» = (1#1 : BitVec 1)) ∧ ((BitVec.extractLsb 37 37 s.«RTL.stage3_rg_stage3» : BitVec 1) = (1#1 : BitVec 1)) ∧ ((BitVec.extractLsb 36 32 s.«RTL.stage3_rg_stage3» : BitVec 5) = (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) ∧ ¬((BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (0#5 : BitVec 5))) then (BitVec.extractLsb 31 0 s.«RTL.stage3_rg_stage3» : BitVec 32) else (sel1 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) + (if ((s.«RTL.stage3_rg_full» = (1#1 : BitVec 1)) ∧ ((BitVec.extractLsb 37 37 s.«RTL.stage3_rg_stage3» : BitVec 1) = (1#1 : BitVec 1)) ∧ ((BitVec.extractLsb 36 32 s.«RTL.stage3_rg_stage3» : BitVec 5) = (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)) ∧ ¬((BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5) = (0#5 : BitVec 5))) then (BitVec.extractLsb 31 0 s.«RTL.stage3_rg_stage3» : BitVec 32) else (sel1 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5)))))) ∧
+  ((s.«monitor_s2» = (1#1 : BitVec 1)) → ((BitVec.extractLsb 100 96 s.«RTL.stage2_rg_stage2» : BitVec 5) = (BitVec.extractLsb 11 7 (BitVec.extractLsb 134 103 s.«RTL.stage2_rg_stage2» : BitVec 32) : BitVec 5))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → ((BitVec.extractLsb 37 37 s.«RTL.stage3_rg_stage3» : BitVec 1) = (1#1 : BitVec 1))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → ((BitVec.extractLsb 36 32 s.«RTL.stage3_rg_stage3» : BitVec 5) = (BitVec.extractLsb 11 7 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))) ∧
+  (((s.«monitor_s3» = (1#1 : BitVec 1)) ∧ (s.«monitor_s4» = (0#1 : BitVec 1))) → ((BitVec.extractLsb 31 0 s.«RTL.stage3_rg_stage3» : BitVec 32) = ((sel1 s (BitVec.extractLsb 19 15 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5)) + (sel1 s (BitVec.extractLsb 24 20 (BitVec.extractLsb 71 40 s.«RTL.stage3_rg_stage3» : BitVec 32) : BitVec 5))))) ∧
+  (((s.«monitor_s2» = (1#1 : BitVec 1)) ∧ (s.«__auxvar1__recorder_sn_condmet» = (0#1 : BitVec 1))) → (s.«__ILA_SO_pc» = s.«__auxvar1__recorder_sn_value»)) ∧
+  ((s.«__auxvar1__recorder_sn_condmet» = (1#1 : BitVec 1)) → (s.«__ILA_SO_pc» = s.«__auxvar1__recorder»))
+
+def Inv (s : State) : Prop := Core s
+
+theorem inv_init : ∀ s i, ILA_Piccolo_ADD_problem_sys.Init s i → ILA_Piccolo_ADD_problem_sys.Constraint s i → Inv s := by
+  intro s i hi hc
+  obtain ⟨o, rfl⟩ := hi
+  simp only [TransSys.Constraint, ILA_Piccolo_ADD_problem_sys, Inv, Core, sel0, sel1] at *
+  bv_decide (config := { timeout := 3000 })
+
+theorem inv_step : ∀ s s' i, Inv s → ILA_Piccolo_ADD_problem_sys.Constraint s i → ILA_Piccolo_ADD_problem_sys.Trans s s' i → Inv s' := by
+  intro s s' i hinv hc ht
+  simp only [TransSys.Trans] at ht
+  subst ht
+  simp only [TransSys.Constraint, ILA_Piccolo_ADD_problem_sys, Inv, Core, sel0, sel1] at *
+  bv_decide (config := { timeout := 3000 })
+
+theorem inv_safe : ∀ s i, Inv s → ILA_Piccolo_ADD_problem_sys.Constraint s i → ¬ ILA_Piccolo_ADD_problem_sys.Bad s i := by
+  intro s i hinv hc
+  simp only [TransSys.Constraint, TransSys.Bad, ILA_Piccolo_ADD_problem_sys, Inv, Core, sel0, sel1] at *
+  bv_decide (config := { timeout := 3000 })
+
+theorem ILA_Piccolo_ADD_problem_safe : ILA_Piccolo_ADD_problem_sys.safe :=
+  ILA_Piccolo_ADD_problem_sys.safe_of_inv Inv inv_init inv_step inv_safe
+
+theorem ILA_Piccolo_ADD_problem_trace_safe : trace_safe ILA_Piccolo_ADD_problem_sys :=
+  Trace.safe_of_inv ILA_Piccolo_ADD_problem_sys Inv inv_init inv_step inv_safe
 
 end ILA_Piccolo_ADD_problem

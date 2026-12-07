@@ -534,6 +534,24 @@ spec of BGEU). pono `bmc -k 60` found nothing; no HWMCC'25 configuration answere
    kept conjunct's step query until closed) reduces 3,129 conjuncts to 287 (41 core, 64 monitor,
    182 RTL control). `pic/ptolean.py` writes `Core`/`Inv` and the three lemmas
    (`simp only [..., Inv, Core] at *; bv_decide`). `check.sh` passes in about 2 minutes.
+7. **ADD and SUB (`ILA_Piccolo_ADD_problem`, `ILA_Piccolo_SUB_problem`).** The RTL part of the
+   three BTOR2 files is identical node for node (ids below 8560); the wrappers have the same 38
+   recorders at the same pipeline points. Only the check differs: `ILA.xk = arr[k]` for every k,
+   plus `ILA.x0 = 0`, pc and load/store enables, one cycle after retirement (`EDCOND`).
+   - `pic/mkmap.py DIR` reads the recorders, their used-flags and the monitors from the
+     `post_value_holder` assumptions (`map.json`). `pic/rolemap.py` maps every BGEU state to
+     ADD/SUB (by name, else by role), and `pic/xlate.py` translates the BGEU invariant minus its
+     core, which gives the control facts for free.
+   - `pic/gen_alu.py DIR add|sub` writes the core (see UNSOLVED.md). Four CTIs needed fixes:
+     the wrapper's always-1 reset flag (8579); the delay flags (`d1 ⇒ d0`, `d0 ∧ d1 ∧ STD ⇒ END`);
+     `START`/not-started ⇒ every monitor and used-flag is 0; and **the stage-3 monitor outlives
+     retirement**: stage 3 retires even when the front end is not running (`rg_state ≠ 3`), and
+     the wrapper clears the monitor only on a pipeline advance, so the stage-3 facts are guarded
+     with `¬d0`. The register file also has a second write port (CSR results, rd from
+     `rg_trap_instr`, in CSR states of `rg_state`), excluded by `stage3/monitor ⇒ rg_state ≠ v`.
+   - Houdini: 628 → 590 conjuncts, SAFE; `pmin.py` 590 → 451. The register selects are factored
+     into Lean `def sel0/sel1` by `ptolean.py` (proof block 733 KB → 87 KB). `check.sh`: about
+     2.5 minutes each, under a 12 GB cap. No simulation was needed for ADD/SUB.
 
 ## 4. Tools
 
@@ -575,6 +593,7 @@ relative to `tools/`.
 | `tools/xa/gen.py`, `minimize.py`, `tolean.py` | New | `xepic_a12` candidates, unsat-core minimization, Lean `Inv` with `qi`/`Nq`. |
 | `tools/cv/*` (`bt.py`, `vp.py`, `sim.py`, `gen_in.py`, `gen3.py`, `sev.py`, `simchk.py`, `rtlchk.py`, `cvm.py`, `gen.py`, `hou.py`, `cti.py`, `cti2.py`, `badcti.py`, `minimize.py`, `tolean.py`, `run.sh`) | New | `cv32e40x_p530`: BTOR2 printer with visible values, constrained random simulation, Houdini over visible values with a post-state copy, CTI printers, Lean proof writer (§3.9). |
 | `tools/pic/*` (`pm.py`, `phou.py`, `cti.py`, `gen.py`, `sim.py`, `run_sim.py`, `cex.py`, `pmin.py`, `ptolean.py`, `map.json`, `inv.txt`) | New | `ILA_Piccolo_BGEU_problem`: SMT model for plain-register designs, Houdini, CTI printer, core candidates, random simulation with literal bitmasks, assumption-satisfying directed runs, unsat-core minimization, Lean writer (§3.10). |
+| `tools/pic/*` (`fold.py`, `mkmap.py`, `rolemap.py`, `xlate.py`, `gen_alu.py`, `inv_add.txt`, `inv_sub.txt`, `map_add.json`, `map_sub.json`) | New | `ILA_Piccolo_{ADD,SUB}_problem`: constant-folding printer, wrapper map, BGEU→ADD/SUB role map and invariant translation, ADD/SUB core; `ptolean.py` now takes the benchmark name and factors register selects (§3.10 step 7). |
 | `tools/smt2lean2.py` | New | SMT → Lean with width inference (`concat`, `bvadd`, `zero_extend`, `not`, `#b` literals). |
 | `tools/aig/btor2v.py` | New (not used for proofs) | BTOR2 → Verilog → (yosys) AIGER. It was written to try ABC `pdr` on `a16_p75`, which was then **dropped on purpose**: invariants for unsolved benchmarks must come from understanding the design. |
 | `tools/dsp/gen.py` | New | Generates the `fastfir` candidates from the PHASE_TWO assertion (§3.5). |

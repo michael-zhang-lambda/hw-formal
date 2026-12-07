@@ -121,7 +121,7 @@ All scripts read `m.btor2` / `m.lean` / `fields.txt` in the current directory (`
 | `chk.py` | bitwuzla check of init / safe / step for `inv.json`; exits non-zero on failure. |
 | `tolean.py` | `inv.json` → `proof.lean` (`Inv` + the three lemmas + both theorems). |
 | `flow.py` | Purely syntactic forward equality pass (constant-folds each update at `fsm = 2^s`). Writes `first.json` (the thresholds `hou.py` prefers) and lists registers it never shows equal. Enough on its own for `example_10`. |
-| `cone.py`, `pp.py` | Support set and bounded-depth pretty-print of a node or a state's next function. |
+| `cone.py`, `pretty.py` | Support set and bounded-depth pretty-print of a node or a state's next function. |
 
 ### `pgm/`: `pgm_protocol_8_prop6_func_interl` (explicit-state)
 | Tool | Purpose |
@@ -167,7 +167,7 @@ term with clk/rst taken from the state) and `S(id)` (raw state).
 | `minimize.py`, `tolean.py` | Greedy shrink (`.min`); Lean block with `rstOf`, `qi`, `Vs`, `Core`, `Inv` and the three lemmas. |
 | `inv.txt` | The final 93-conjunct invariant. |
 
-### `pic/`: `ILA_Piccolo_BGEU_problem` (ILA refinement check with prophecy recorders)
+### `pic/`: `ILA_Piccolo_{BGEU,ADD,SUB}_problem` (ILA refinement checks with prophecy recorders)
 Scripts read `m.btor2` and `m.lean` in the current directory (`map.json` too, for `gen.py`); run
 with `PYTHONPATH=tools/pic:tools/cv` (they use `cv/bt.py`). BTOR2 states map to Lean states by
 position. Candidates use `S(id)` (state, BTOR2 node id); there are no visible values, because the
@@ -181,7 +181,12 @@ design has ordinary registers.
 | `sim.py`, `run_sim.py` | BTOR2 → Python; random runs (legal RV32I, cache-hit-biased RAM reads, run-on-reset, BGEU-driven `__ISSUE__`) recording literal truth bitmasks into `masks.pkl` to filter pairwise clauses. |
 | `cex.py` | `DELAY q`: directed run (fixed program, hart reset `DELAY` cycles after START) whose reset-time inputs are solved by replay until every assumption holds; reports `bad`. |
 | `pmin.py` | Unsat-core closure minimization (`INV` → `INV.min`). |
-| `ptolean.py` | Lean block (`Core`, `Inv`, the three lemmas, both theorems). |
+| `ptolean.py` | `INV NAME`: Lean block (`sel*` register selects, `Core`, `Inv`, the three lemmas, both theorems). |
+| `fold.py` | `DEPTH id…` (or `nID` for a next-state function): print a node with constant `ite`s folded and state names. |
+| `mkmap.py` | `DIR`: writes `DIR/map.json` (ILA/arr ids, per-register recorder and used-flag, monitors M1–M3, A1/CM1) from the wrapper assumptions. |
+| `rolemap.py`, `xlate.py` | `SRC DST`: map every state of one Piccolo wrapper to another (name, else role); translate an invariant through that map, dropping a given core. |
+| `gen_alu.py` | `DIR add|sub`: core candidates for ADD/SUB. |
+| `inv_add.txt`, `inv_sub.txt`, `map_add.json`, `map_sub.json` | The final 451-conjunct ADD/SUB invariants and their maps. |
 | `map.json`, `c_flags.txt`, `inv.txt` | `ILA.xk` / recorder / `arr[k]` map; wrapper-flag pair candidates; the final 287-conjunct invariant. |
 
 ## Typical workflow for a new safe benchmark
