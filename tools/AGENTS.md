@@ -189,10 +189,11 @@ design has ordinary registers.
 | `inv_add.txt`, `inv_sub.txt`, `map_add.json`, `map_sub.json` | The final 451-conjunct ADD/SUB invariants and their maps. |
 | `map.json`, `c_flags.txt`, `inv.txt` | `ILA.xk` / recorder / `arr[k]` map; wrapper-flag pair candidates; the final 287-conjunct invariant. |
 
-### `rc/`: `ILA_Ridecore_JAL_problem` (unsolved; findings in `tests/hwmcc/bv/unsolved/RIDECORE.md`)
+### `rc/`: `ILA_Ridecore_JAL_problem` (unsafe, proved; see `tests/hwmcc/bv/unsolved/RIDECORE.md`)
 Scripts read `m.btor2` and `m.lean` in the current directory; run with `PYTHONPATH=tools/rc`
 (`bt.py` is a copy of `cv/bt.py`; `pm.py` also loads `lean2smt` from `tools/`). Candidates use
-`S(id)` (state, BTOR2 node id). Nothing here has produced a proof yet.
+`S(id)` (state, BTOR2 node id). The invariant search below is superseded: the benchmark is unsafe
+(see `rc/cex/`).
 | Tool | Purpose |
 |---|---|
 | `bt.py`, `fold.py`, `sim.py`, `sev.py`, `pm.py`, `btsmt.py` | BTOR2 parser and printer; folded node printer; BTOR2 → Python step function; SMT candidate evaluator on concrete states (with `rotate_left`); SMT model with post-state copy; BTOR2 nodes as SMT `define-fun`s (`B(id)`). |
@@ -206,6 +207,19 @@ Scripts read `m.btor2` and `m.lean` in the current directory; run with `PYTHONPA
 | `search_full.py`, `search_full2.py`, `craft*.py`, `fullbr*.py`, `grid.py` | Searches for the full-window youngest-branch misprediction (RIDECORE.md §4); none has hit it. |
 | `pmin.py` | Unsat-core closure minimization (copy of `pic/pmin.py`). |
 | `cands/` | Simulation-filtered candidate sets: `ring1`, `ord1`, `oh1`, `mpft1`, `mpft2`, `spec2`–`spec4`, `ctlS`, `bid2s`. |
+
+#### `rc/cex/`: the counterexample
+Copy these files next to the `rc/` scripts, with `m.btor2`/`m.lean`, and run them from that
+directory.
+| Tool | Purpose |
+|---|---|
+| `h.py` | Fixed-program harness: reset at t = 0, an all-zero line at t ≤ 1, predictor not taken; per-cycle window trace and a `stop` hook. |
+| `p2.py`, `s5.py` | Program layout (ADD chain, non-ALU filler, waiter W, BEQ1, BEQ2) and the search for a lost head with W still waiting. |
+| `cexw.py`, `cexw2.py` | Full run: the tracked JAL after the buggy recovery, with reset-time recorder inputs solved by replay (never overriding `init` states); `cexw2.py dmul` finds `bad`. |
+| `mkwit.py` | Replays the run, writes `cex.wit` (BTOR2 witness) and `cex_run.pkl`. |
+| `cmpbs.py`, `bisect_c.py` | Compare `sim.py` with `btorsim --states` frame by frame; bisect which constraint conjunct `btorsim` thinks fails. |
+| `genlean.py` | `MODEL.lean > data.lean`: `cex_o`, `inp0..inpN`, `cex_inp` (and `st0..stN`). |
+| `cex.wit` | The witness: 63 frames, `b0@62`. |
 
 ## Typical workflow for a new safe benchmark
 

@@ -337,9 +337,12 @@ These come from the `.yml` task files in sv-benchmarks
 - **The three Piccolo benchmarks (BGEU, ADD, SUB) are proved** and no longer counted here
   (METHODS.md §3.10, tools in `tools/pic/`). Flute is the 5-stage version of the same CPU family
   (2.2 MB); the Piccolo recipe is the starting point for it.
-- **Ridecore progress (2026-12-07):** a partial invariant (rename window, speculation tags,
-  mpft, decode) and an open RTL corner case (misprediction recovery in a full window) are written
-  up in `RIDECORE.md`; tools in `tools/rc/`.
+- **Ridecore is unsafe, proved in Lean (2026-12-07).** Two RTL bugs combine:
+  - a misprediction kill that ignores `specbit`;
+  - free-list recovery that fails when the youngest branch in a full window mispredicts.
+
+  Together they let a stale instruction overwrite the tracked JAL's result. `bad` is reached at
+  step 62. The proof is kernel-checked; see `RIDECORE.md`, with tools in `tools/rc/cex/`.
 - **Possible approach:**
   - Follow the ILA methodology: write refinement maps and per-stage invariants ("the stage-k
     valid bit implies its contents match the spec"), as in the solved
