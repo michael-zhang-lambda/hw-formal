@@ -167,6 +167,23 @@ term with clk/rst taken from the state) and `S(id)` (raw state).
 | `minimize.py`, `tolean.py` | Greedy shrink (`.min`); Lean block with `rstOf`, `qi`, `Vs`, `Core`, `Inv` and the three lemmas. |
 | `inv.txt` | The final 93-conjunct invariant. |
 
+### `pic/`: `ILA_Piccolo_BGEU_problem` (ILA refinement check with prophecy recorders)
+Scripts read `m.btor2` and `m.lean` in the current directory (`map.json` too, for `gen.py`); run
+with `PYTHONPATH=tools/pic:tools/cv` (they use `cv/bt.py`). BTOR2 states map to Lean states by
+position. Candidates use `S(id)` (state, BTOR2 node id); there are no visible values, because the
+design has ordinary registers.
+| Tool | Purpose |
+|---|---|
+| `pm.py` | SMT model with a post-state copy (`n_k` = next state, `nn_k` = two steps), `inst(c,'pre'/'post')`, `solve`. |
+| `phou.py` | Houdini for `Inv := Core` (`CANDS` → `CANDS.surv`, SAFE/NOT SUFFICIENT). |
+| `cti.py` | `INV 'TARGET' [ids]`: a CTI for one candidate (or `bad`), key registers pre/post. |
+| `gen.py` | Core candidates: the prophecy chain for BGEU (stage-2/3 bypass) and recorder facts. |
+| `sim.py`, `run_sim.py` | BTOR2 → Python; random runs (legal RV32I, cache-hit-biased RAM reads, run-on-reset, BGEU-driven `__ISSUE__`) recording literal truth bitmasks into `masks.pkl` to filter pairwise clauses. |
+| `cex.py` | `DELAY q`: directed run (fixed program, hart reset `DELAY` cycles after START) whose reset-time inputs are solved by replay until every assumption holds; reports `bad`. |
+| `pmin.py` | Unsat-core closure minimization (`INV` → `INV.min`). |
+| `ptolean.py` | Lean block (`Core`, `Inv`, the three lemmas, both theorems). |
+| `map.json`, `c_flags.txt`, `inv.txt` | `ILA.xk` / recorder / `arr[k]` map; wrapper-flag pair candidates; the final 287-conjunct invariant. |
+
 ## Typical workflow for a new safe benchmark
 
 1. `xa/dump.py MODEL.lean` (or `a16/show.py`) to read `bad`, the constraint and the next-state

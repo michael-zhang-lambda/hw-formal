@@ -15,8 +15,8 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 | Status | Count | Files |
 |---|---|---|
-| Proved | 15 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl`, `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter`, `yosyshq_appnote_123_cv32e40x_p530` |
-| Unsolved | 24 | the rest of this page |
+| Proved | 16 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl`, `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter`, `yosyshq_appnote_123_cv32e40x_p530`, `ILA_Piccolo_BGEU_problem` |
+| Unsolved | 23 | the rest of this page |
 
 ## Prior results for the proved benchmarks
 
@@ -31,6 +31,7 @@ records, checked against the HWMCC'19, '20, '24 and '25 result tables:
 | `rast_p20`, `fifo_p0`, `a16_p75` | none | not in the '19/'20/'24 tables; HWMCC'25 timeouts only |
 | `xepic_a12` | none known | HWMCC'25 timeouts; earlier tables not checked |
 | `yosyshq_appnote_123_cv32e40x_p530` | none known | HWMCC'25 timeouts; earlier tables not checked |
+| `ILA_Piccolo_BGEU_problem` | none known | HWMCC'25 timeouts; pono `bmc -k 60` found nothing (§3.7 of METHODS.md); earlier tables not checked |
 | `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter` | none | only in the HWMCC'25 tables, where every configuration returned none or unknown |
 | `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll` | true (expected) | sv-benchmarks `.yml` labels (below); individual SV-COMP tool results not checked |
 
@@ -178,6 +179,16 @@ These come from the `.yml` task files in sv-benchmarks
     the candidates go through Houdini (`hou.py`); a candidate drops only for the reasons above.
   - 224 / 169 / 241 conjuncts. Lean checks `example_10` in about 100 s. See METHODS.md §3.8 and
     `tools/miter/`.
+- **An ILA refinement check with prophecy recorders (`ILA_Piccolo_BGEU_problem`):** the wrapper
+  records the RTL fetch address one cycle after the BGEU issues, records the register file when
+  the BGEU reaches stage 3 (these "recorders" are free values frozen at reset and pinned by an
+  assumption, so `ILA.x1..x31` are prophecy values), and asserts `ILA.pc = recorded target` at
+  retirement. The core argument is a chain of implications: if the prophecy values of rs1/rs2
+  equal the values the pipeline will write back (stage-3 bypass, else the register file), the
+  spec pc equals the fetch address / recorded target. Piccolo's pipeline advances in lockstep,
+  which keeps the chain short. The other 246 conjuncts are control facts (e.g. branch in stage
+  2 or 3 ⇒ CPU running) found by Houdini over pairwise clauses filtered with random simulation.
+  287 conjuncts; Lean checks the file in about 2 minutes. See METHODS.md §3.10, `tools/pic/`.
 - **A core's own RTL, read from the source, for an SVA property (`yosyshq_appnote_123_cv32e40x_p530`):**
   the property is the cv32e40x sequencer assertion `a_max_seq_len_pop`
   (`valid_i && seq_instr == POP |-> instr_cnt_q < 14`). The BTOR2 is a yosys `clk2fflogic`
@@ -307,7 +318,7 @@ These come from the `.yml` task files in sv-benchmarks
 | File | States | Inputs |
 |---|---|---|
 | `ILA_Flute_BGEU_problem`, `ILA_Flute_BLT_problem`, `ILA_Flute_SRAI_problem`, `ILA_Flute_XORI_sanity` | 2,568 | 221 |
-| `ILA_Piccolo_ADD_problem`, `ILA_Piccolo_BGEU_problem`, `ILA_Piccolo_SUB_problem` | 365 | 148 |
+| `ILA_Piccolo_ADD_problem`, `ILA_Piccolo_SUB_problem` (BGEU is proved, see below) | 365 | 148 |
 | `ILA_Ridecore_JAL_problem` | 1,241 | 381 |
 
 - **Design:** an instruction-level-abstraction (ILA) refinement check that a RISC-V core
@@ -318,6 +329,11 @@ These come from the `.yml` task files in sv-benchmarks
   instructions, register-file consistency and the commit point. The Lean files are
   0.6–2.3 MB, and a single `bv_decide` call on the full transition relation is probably
   intractable.
+- **`ILA_Piccolo_BGEU_problem` is proved** (METHODS.md §3.10, tools in `tools/pic/`). The
+  same recipe should carry over to Piccolo ADD/SUB (same wrapper, same core): regenerate
+  `map.json`, change the core facts in `pic/gen.py` to the instruction's spec, rerun the
+  simulation filter and Houdini. ADD/SUB write `rd`, so the core must also relate the stage-2/3
+  result to the recorder of `rd`. Flute is the 5-stage version of the same CPU family (2.2 MB).
 - **Possible approach:**
   - Follow the ILA methodology: write refinement maps and per-stage invariants ("the stage-k
     valid bit implies its contents match the spec"), as in the solved
@@ -335,6 +351,10 @@ These come from the `.yml` task files in sv-benchmarks
 - **Why it's hard:** at 22 MB, just elaborating the file in Lean is a challenge. Expect very
   long `whnf` and `simp` times before any decision procedure runs. The properties are deep
   pipeline invariants.
+- **Elaboration test (2026-12-06):** with `maxRecDepth 100000` / `maxHeartbeats 0`, p88's
+  definitions alone ran 30 minutes and reached 18 GB before being stopped on a 28 GB machine
+  (without the options it fails in 45 s on `maxRecDepth`). One p88 Python simulation step is
+  ~0.2 s at ~4 GB. A proof needs a much larger machine or a translator that shares subterms.
 - **Possible approach:**
   - First make sure the file elaborates (it may need `maxHeartbeats 0` and more stack). The
     translator could emit shared subterms as top-level `def`s instead of one giant `let`

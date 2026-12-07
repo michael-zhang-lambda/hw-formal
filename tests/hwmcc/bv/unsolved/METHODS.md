@@ -477,6 +477,64 @@ up to 12 s-register loads, `ra` and the stack-pointer update, so the counter sto
    `Inv` and the three lemmas (`simp only [..., Inv, Core, Vs, qi, rstOf]; bv_decide`). The file
    checks in about 5.5 minutes. `cv/run.sh` reruns steps 4–6.
 
+### 3.10 Refinement checks with prophecy recorders (`ILA_Piccolo_BGEU_problem`)
+
+**Used for:** `ILA_Piccolo_BGEU_problem` (Piccolo RV32 core, 3-stage pipeline, against the ILA
+spec of BGEU). pono `bmc -k 60` found nothing; no HWMCC'25 configuration answered.
+
+1. **Read the wrapper.** Inputs and outputs carry names (`__START__`, `__STARTED__`, `__ENDED__`,
+   `__auxvarN__recorder`, `monitor_s1_already/s2/s3`, `ILA.*`), and the RTL registers keep their
+   Bluespec names. The check:
+   - `__ISSUE__` starts the instruction. At `__START__`, assumptions say the instruction input is
+     the RTL's stage-1 instruction and is BGEU, `ILA.pc = icache.rg_addr`, and
+     `ILA.xk = __auxvar(k)__recorder` for every k.
+   - The monitors follow the BGEU through the pipeline: `s2` (stage 2), `s3` (stage 3), then
+     `__auxvar0__delay_d_0` at retirement, which triggers the check.
+   - A recorder is a value loaded from a free input at reset and frozen; a one-shot assumption
+     pins it to an RTL value when its trigger fires (`..._sn_condmet` marks it as used).
+     `__auxvar1` = `icache.rg_addr` one cycle after issue (the redirected fetch address);
+     `__auxvar2..33` = `regfile.arr[k]` when the BGEU is in stage 3. So `ILA.x1..x31` are
+     **prophecy values**: arbitrary at `START`, pinned two cycles later.
+   - `bad` at retirement: `ILA.pc = __auxvar1`, plus `ILA.load_en`/`store_en` against two
+     recorded stage-1 bits.
+   `pic/` maps `ILA.xk` → recorder → `arr[k]` by constant-folding the assumption muxes (`map.json`).
+2. **Core argument (`pic/gen.py`).** The whole pipeline advances on one enable, so the BGEU sits
+   in stage 2 for exactly one advance. With rs1/rs2 from the stage-2 (resp. stage-3) instruction
+   field and `F(r)` = the stage-3 result if stage 3 writes `r`, else `arr[r]`:
+   - stage 2, target not yet recorded: `X(rs1)=F(rs1) ∧ X(rs2)=F(rs2) → ILA.pc = rg_addr`;
+   - stage 2, recorded: the same with `ILA.pc = __auxvar1`;
+   - stage 3, registers not yet recorded: `X(r)=arr[r]` for rs1, rs2 `→ ILA.pc = __auxvar1`;
+   - registers recorded: `ILA.pc = __auxvar1`.
+   Plus: after `START`, `ILA.xk = recorder_k`, `ILA.x0 = 0`; stage-2/3 monitors ⇒ that stage is
+   full and holds a BGEU; load/store enables are 0.
+3. **Control facts.** The first CTIs had the CPU in impossible states (`rg_state = 15`, stage 2
+   emptied while the BGEU monitor is set, a hart reset in flight). They came from:
+   - pairwise wrapper-flag clauses (6,050 candidates, Houdini keeps 1,869);
+   - unary value exclusions and pairwise clauses over every 1-bit register and the small control
+     registers (`rg_state`, cache/near-mem FSMs, priv): 109k clauses, too many for Houdini, so
+     they are **filtered by random simulation** first (`pic/run_sim.py`, 150k states) — sound,
+     since simulation only drops candidates;
+   - monitor flag ⇒ control literal (2,200 candidates). This gave the missing key fact:
+     BGEU in stage 2 or 3 ⇒ `rg_state = 3` (running).
+   Houdini (`pic/phou.py`) then keeps 3,129 candidates, which exclude `bad`.
+4. **Simulation needed design knowledge.** `pic/sim.py` (BTOR2 → Python) only reached stage 2
+   after: forcing the hart-reset request's run-on-reset bit to 1 (otherwise the core waits for a
+   debugger); generating legal RV32I instructions; and noticing that the cache RAMs are not
+   modeled — every RAM read returns a fresh input (`ram_*_cset.arb*`), so a hit needs
+   `DOB[22]=1, DOB[21:0]=rg_addr[31:12]`. To fire the monitors, `__ISSUE__` is raised when a
+   one-step lookahead shows a BGEU entering stage 1.
+5. **A suspected counterexample, ruled out.** No assumption mentions the hart reset request, so a
+   reset between issue and the register recording looked like a real bug. `pic/cex.py` builds a
+   directed run that satisfies *all* assumptions: it replays the run, finds the first failing
+   `frozen = expr` equality, sets that register's reset-time input to the observed value, and
+   repeats. With the reset injected 1–2 cycles after `START` the check held. The RTL explains
+   why: Piccolo dequeues a reset request only in `rg_state = 0`, reachable while running only
+   from WFI-pause, and a WFI behind the BGEU waits for the pipeline to drain.
+6. **Result.** Unsat-core closure (`pic/pmin.py`: core of the safety query, then cores of each
+   kept conjunct's step query until closed) reduces 3,129 conjuncts to 287 (41 core, 64 monitor,
+   182 RTL control). `pic/ptolean.py` writes `Core`/`Inv` and the three lemmas
+   (`simp only [..., Inv, Core] at *; bv_decide`). `check.sh` passes in about 2 minutes.
+
 ## 4. Tools
 
 **Status:**
@@ -516,6 +574,7 @@ relative to `tools/`.
 | `tools/xa/sim.py`, `simchk.py` | New | Python simulator over the SMT model; drops candidates violated on random reachable states. |
 | `tools/xa/gen.py`, `minimize.py`, `tolean.py` | New | `xepic_a12` candidates, unsat-core minimization, Lean `Inv` with `qi`/`Nq`. |
 | `tools/cv/*` (`bt.py`, `vp.py`, `sim.py`, `gen_in.py`, `gen3.py`, `sev.py`, `simchk.py`, `rtlchk.py`, `cvm.py`, `gen.py`, `hou.py`, `cti.py`, `cti2.py`, `badcti.py`, `minimize.py`, `tolean.py`, `run.sh`) | New | `cv32e40x_p530`: BTOR2 printer with visible values, constrained random simulation, Houdini over visible values with a post-state copy, CTI printers, Lean proof writer (§3.9). |
+| `tools/pic/*` (`pm.py`, `phou.py`, `cti.py`, `gen.py`, `sim.py`, `run_sim.py`, `cex.py`, `pmin.py`, `ptolean.py`, `map.json`, `inv.txt`) | New | `ILA_Piccolo_BGEU_problem`: SMT model for plain-register designs, Houdini, CTI printer, core candidates, random simulation with literal bitmasks, assumption-satisfying directed runs, unsat-core minimization, Lean writer (§3.10). |
 | `tools/smt2lean2.py` | New | SMT → Lean with width inference (`concat`, `bvadd`, `zero_extend`, `not`, `#b` literals). |
 | `tools/aig/btor2v.py` | New (not used for proofs) | BTOR2 → Verilog → (yosys) AIGER. It was written to try ABC `pdr` on `a16_p75`, which was then **dropped on purpose**: invariants for unsolved benchmarks must come from understanding the design. |
 | `tools/dsp/gen.py` | New | Generates the `fastfir` candidates from the PHASE_TWO assertion (§3.5). |
@@ -595,7 +654,12 @@ relative to `tools/`.
 7. **Processor core with SVA properties (yosys clk2fflogic, e.g. cv32e40x):** get the RTL and the
    SVA file, map roles to registers via next-state logic, state facts over visible values, and
    screen them with constrained random simulation (§3.9).
-8. **Miter of two copies of one design:** compare the copies structurally, then give each
+8. **Refinement check with recorders/prophecy values (ILA wrappers):** find what each recorder
+   pins and when; write the instruction's correctness as implications conditioned on the
+   prophecy values matching the pipeline's future write-back; get control facts from
+   simulation-filtered pairwise Houdini; check suspected bugs with assumption-satisfying
+   directed runs (§3.10).
+9. **Miter of two copies of one design:** compare the copies structurally, then give each
    register an FSM-state threshold after which A and B agree (§3.8).
-9. If `bv_decide` times out on a correct obligation, raise `timeout`, `maxHeartbeats` and
+10. If `bv_decide` times out on a correct obligation, raise `timeout`, `maxHeartbeats` and
    `maxRecDepth` (§3.3) before restructuring the proof.
