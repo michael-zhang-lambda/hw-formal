@@ -9,6 +9,12 @@ free-list recovery formula failing on a full window (§4.2, the corner case that
 before). Earlier invariant-search notes are kept in §5–§6. The search could never succeed, because
 no inductive invariant exists.
 
+**The two bugs are not new.** Both were already reported as B1 and B3 in QiMeng-TheoremV
+(arXiv:2611.36857, v1 2026-11-27); see §7. What is new here:
+- the composition of the two into a wrong committed value;
+- the counterexample to this benchmark;
+- the Lean proof.
+
 Tools are in `tools/rc/` (invariant search) and `tools/rc/cex/` (counterexample); see
 `tools/AGENTS.md`.
 
@@ -114,16 +120,16 @@ fetched line is always the program's.
   code generation. As `noncomputable def ILA_Ridecore_JAL_problem_sys` it takes 38 s. The
   kernel proof needs no compiled code.
 
-## 4. The two RTL bugs
+## 4. The two RTL bugs (known: TheoremV B3 and B1, see §7)
 
-### 4.1 The kill ignores `specbit`
+### 4.1 The kill ignores `specbit` (TheoremV B3)
 - A holder is killed iff `spectag_h & KV(spectag_g) ≠ 0`, where `KV(S)[i] = (value_i & S) ≠ 0`.
 - A correct resolution clears `specbit` but keeps a stale `spectag`. A later branch that reuses
   the tag value can therefore kill **older, non-speculative** instructions.
 - A killed instruction never finishes, so on its own this bug only deadlocks commit. The earlier
   write-up called this "harmless for the property". That holds only without bug 4.2.
 
-### 4.2 Free-list recovery on a full window
+### 4.2 Free-list recovery on a full window (TheoremV B1)
 - On a misprediction:
   `freenum = 64 - ((comptr > brtag+1 ? 64 : 0) + brtag + 1 - comptr)`, `rrfptr = brtag + 1`,
   and `comptr` is unchanged.
@@ -156,3 +162,30 @@ fails with it.
 - A dependent `add` or `mul` link takes 2 cycles; a dependent load takes 3.
 - A branch resolves 2 cycles after dispatch.
 - Store retirement to memory is blocked while a load occupies `seiryu`.
+
+## 7. Prior work (checked 2026-12-07)
+
+- **The two bugs individually.** QiMeng-TheoremV (Cao et al., arXiv:2611.36857, v1
+  2026-11-27, v2 2026-12-04) proves RIDECORE against the RISC-V Sail model and lists ten bugs in
+  the original RTL (its Table IV). Two of them are the bugs of §4:
+  - **B1** (free list / ROB): "Full-ROB recovery counts matching pointers as 64 free slots
+    instead of 0", impact "lost insts/stores". This is §4.2.
+  - **B3** (reservation station): "Recovery flushes by branch tag without checking speculation
+    bits", impact "deadlock". This is §4.1.
+
+  The wording is from a summary of the paper's HTML; check it against the PDF before quoting.
+  The paper confirms each bug with its own short simulation test. It doesn't combine B1 and B3,
+  and doesn't mention the HWMCC benchmark or ILA refinement checking.
+- **This benchmark.** It is unsolved in HWMCC (listed in `hwmcc25-unsolved-btor2-cert.csv`, as is
+  its array-track sibling `ILA_Ridecore_BLTU_problem`). No published counterexample was found.
+  The earlier RIDECORE bugs found with symbolic QED (Stanford Upscale) are in the multiplier, not
+  these.
+- **The bugs are not new.** §4 was worked out here without knowledge of TheoremV, but TheoremV
+  has priority on both: B1 and B3 were already reported. Cite TheoremV for them.
+- **What is new here.** B3 and B1 compose: the stale kill loses a tag and deadlocks commit, and
+  the full-window recovery then frees the window while a waiter is still in a reservation
+  station. That turns a deadlock into a wrong committed value. Neither bug alone breaks this
+  property. Also new:
+  - a 63-step, assumption-respecting trace for `ILA_Ridecore_JAL_problem`, confirmed by
+    `btorsim`;
+  - a kernel-checked Lean proof of `¬ safe` and `¬ trace_safe`.
