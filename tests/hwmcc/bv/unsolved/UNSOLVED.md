@@ -15,8 +15,8 @@ counterexample run, following the pattern in `patronus-solved/microban_44.lean`.
 
 | Status | Count | Files |
 |---|---|---|
-| Proved | 18 | `Mono6_1` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl`, `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter`, `yosyshq_appnote_123_cv32e40x_p530`, `ILA_Piccolo_{BGEU,ADD,SUB}_problem` |
-| Unsolved | 21 | the rest of this page |
+| Proved | 19 | `Mono6_1` (unsafe), `ILA_Ridecore_JAL_problem` (unsafe), `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll`, `fifo_p0`, `rast_p17`, `rast_p20`, `dspfilters_fastfir_second_p10`, `a16_p75`, `xepic_a12`, `pgm_protocol_8_prop6_func_interl`, `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter`, `yosyshq_appnote_123_cv32e40x_p530`, `ILA_Piccolo_{BGEU,ADD,SUB}_problem` |
+| Unsolved | 20 | the rest of this page |
 
 ## Prior results for the proved benchmarks
 
@@ -32,6 +32,7 @@ records, checked against the HWMCC'19, '20, '24 and '25 result tables:
 | `xepic_a12` | none known | HWMCC'25 timeouts; earlier tables not checked |
 | `yosyshq_appnote_123_cv32e40x_p530` | none known | HWMCC'25 timeouts; earlier tables not checked |
 | `ILA_Piccolo_{BGEU,ADD,SUB}_problem` | none known | HWMCC'25 timeouts; for BGEU, pono `bmc -k 60` found nothing (§3.7 of METHODS.md); earlier tables not checked |
+| `ILA_Ridecore_JAL_problem` | none known | HWMCC'25 timeouts. QiMeng-TheoremV (arXiv:2611.36857) reported the two underlying RTL bugs (its B1, B3) but not a counterexample for this benchmark; see `RIDECORE.md` §7 |
 | `benchmarks_initial_output_btor2_example_{10,82,95}_miter_miter` | none | only in the HWMCC'25 tables, where every configuration returned none or unknown |
 | `geo2_ll2_unwindbound1`, `prodbin_ll_unwindbound50`, `fermat1_ll` | true (expected) | sv-benchmarks `.yml` labels (below); individual SV-COMP tool results not checked |
 
@@ -324,7 +325,6 @@ These come from the `.yml` task files in sv-benchmarks
 | File | States | Inputs |
 |---|---|---|
 | `ILA_Flute_BGEU_problem`, `ILA_Flute_BLT_problem`, `ILA_Flute_SRAI_problem`, `ILA_Flute_XORI_sanity` | 2,568 | 221 |
-| `ILA_Ridecore_JAL_problem` | 1,241 | 381 |
 
 - **Design:** an instruction-level-abstraction (ILA) refinement check that a RISC-V core
   (Flute, Piccolo or Ridecore) implements one instruction according to its spec.
@@ -337,7 +337,8 @@ These come from the `.yml` task files in sv-benchmarks
 - **The three Piccolo benchmarks (BGEU, ADD, SUB) are proved** and no longer counted here
   (METHODS.md §3.10, tools in `tools/pic/`). Flute is the 5-stage version of the same CPU family
   (2.2 MB); the Piccolo recipe is the starting point for it.
-- **Ridecore is unsafe, proved in Lean (2026-12-07).** Two RTL bugs combine:
+- **Ridecore (`ILA_Ridecore_JAL_problem`, 1,241 states, 381 inputs) is unsafe, proved in Lean
+  (2026-12-07)**, and no longer counted here. Two RTL bugs combine:
   - a misprediction kill that ignores `specbit`;
   - free-list recovery that fails when the youngest branch in a full window mispredicts.
 
