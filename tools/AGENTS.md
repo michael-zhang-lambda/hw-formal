@@ -221,6 +221,19 @@ directory.
 | `genlean.py` | `MODEL.lean > data.lean`: `cex_o`, `inp0..inpN`, `cex_inp` (and `st0..stN`). |
 | `cex.wit` | The witness: 63 frames, `b0@62`. |
 
+#### `rc/bltu/`: `ILA_Ridecore_BLTU_problem` (array track; unsafe, proved; see `tests/hwmcc/array/unsolved/RIDECORE_BLTU.md`)
+Run from a directory holding the `rc/` and `rc/cex/` scripts, `bv.btor2` (the `bv` sibling, also linked as `m.btor2`) and `arr.btor2` (the array benchmark).
+| Tool | Purpose |
+|---|---|
+| `bltu.py` | Program (JAL prefix plus BLTU tail), harness and recorder replay on the `bv` model; writes `oracle_b.pkl`. |
+| `mkwit_b.py` | Replays it and writes `bv.wit` and `cex_run_bv.pkl`. |
+| `names.py`, `match.py` | Names for wrapper states from output aliases; maps array-model states to `bv` states. |
+| `asim.py` | Generic BTOR2 simulator with arrays (tuples). |
+| `arun.py` | Replays the `bv` run on the array model with a per-step state comparison; writes `cex_run_arr.pkl`. |
+| `mkwit_a.py` | Array witness `arr.wit`, with array elements given as `k [idx] val`. |
+| `genlean_a.py` | `MODEL.lean > data.lean`: `cex_o` (with `BVArray` literals), `inp0..inpN`, `cex_inp`. |
+| `arr.wit` | The witness: 69 frames, `b0@68`. |
+
 ## Typical workflow for a new safe benchmark
 
 1. `xa/dump.py MODEL.lean` (or `a16/show.py`) to read `bad`, the constraint and the next-state

@@ -177,7 +177,8 @@ fails with it.
   The paper confirms each bug with its own short simulation test. It doesn't combine B1 and B3,
   and doesn't mention the HWMCC benchmark or ILA refinement checking.
 - **This benchmark.** It is unsolved in HWMCC (listed in `hwmcc25-unsolved-btor2-cert.csv`, as is
-  its array-track sibling `ILA_Ridecore_BLTU_problem`). No published counterexample was found.
+  its array-track sibling `ILA_Ridecore_BLTU_problem`, which is now also proved unsafe with the same two bugs; see
+  `tests/hwmcc/array/unsolved/RIDECORE_BLTU.md`). No published counterexample was found.
   The earlier RIDECORE bugs found with symbolic QED (Stanford Upscale) are in the multiplier, not
   these.
 - **The bugs are not new.** §4 was worked out here without knowledge of TheoremV, but TheoremV
